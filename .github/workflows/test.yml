@@ -1,0 +1,43 @@
+name: Tests and code quality
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.10", "3.11", "3.12", "3.13", "3.14"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+      - run: ./setup-venv.sh
+      - name: Build the source distribution and a wheel from it
+        run: venv/bin/python -m build
+      - name: Install the wheel
+        run: |
+          venv/bin/python -m pip install dist/*.whl
+          venv/bin/python -m pip check
+      - name: Test the installed package without adding src to the import path
+        run: venv/bin/python -m pytest -o pythonpath= --cov --cov-report=term-missing
+
+  quality:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - run: ./setup-venv.sh
+      - run: ./check-code.sh
+      - run: venv/bin/hatch run types:check
