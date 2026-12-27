@@ -10,7 +10,9 @@ from __future__ import annotations
 from math import isfinite
 
 import requests
+from requests.adapters import HTTPAdapter
 from urllib3.exceptions import ReadTimeoutError
+from urllib3.util import Retry
 
 from smm_client.assets import SMMAsset, SMMAssetStatusValue, SMMAssetType
 from smm_client.missions import SMMMission, SMMMissionAssetStatusValue
@@ -32,6 +34,21 @@ from smm_client.types import (
 )
 
 _MIN_REDIRECT_URL_PARTS = 3
+
+# Retry only transient GET responses. Keep transport errors intact and bound
+# the wait even if the server sends a very large Retry-After value.
+_GET_RETRIES = Retry(
+    total=3,
+    connect=0,
+    read=False,
+    other=0,
+    allowed_methods=frozenset({"GET"}),
+    status_forcelist=(502, 503, 504),
+    backoff_factor=0.5,
+    respect_retry_after_header=False,
+    raise_on_status=False,
+)
+
 _HTTP_ERRORS = {"GET": SMMGetHTTPError, "POST": SMMPostHTTPError, "DELETE": SMMDeleteHTTPError}
 
 
@@ -105,6 +122,8 @@ class SMMConnection:
         self.username = username
         self.password = password
         self.session = requests.Session()
+        for scheme in ("https://", "http://"):
+            self.session.mount(scheme, HTTPAdapter(max_retries=_GET_RETRIES))
         if token is not None:
             self.session.auth = _BearerAuth(token)
         else:
