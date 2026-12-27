@@ -151,7 +151,7 @@ def test_session_mission_updates_send_csrf_token(http):
     http.get(url, headers={"Set-Cookie": "csrftoken=initial; Path=/"})
     http.post(url + "/accounts/login/", headers={"Set-Cookie": "sessionid=sample; Path=/"})
     connection = SMMConnection(url, "sam", "example")
-    with connection.session:
+    with connection:
         mission = SMMMission(connection, 4, "Coast")
         http.delete(url + "/mission/4/assets/7/", status=204)
         http.post(url + "/mission/4/close/", status=204)
