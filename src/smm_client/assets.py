@@ -10,6 +10,7 @@ from __future__ import annotations
 from http import HTTPStatus
 from urllib.parse import urlsplit
 
+from smm_client._logging import LOGGER
 from smm_client._responses import decode_json, positive_id, require_object
 from smm_client.search import SMMSearch
 from smm_client.types import SMMMalformedDataError, SMMPoint
@@ -45,6 +46,7 @@ class SMMAssetStatus:
             self.since = data["since"]
             self.notes = data["notes"]
         except (KeyError, TypeError) as exc:
+            LOGGER.error("Invalid asset status response")
             raise SMMMalformedDataError("asset status", exc) from exc
 
     def __str__(self) -> str:
@@ -71,6 +73,7 @@ class SMMAssetCommand:
             self.response_type = data["response"]["type"]
             self.response_message = data["response"]["message"]
         except (KeyError, TypeError, ValueError) as exc:
+            LOGGER.error("Invalid asset command response")
             raise SMMMalformedDataError("asset command", exc) from exc
 
     def __str__(self) -> str:
@@ -171,13 +174,16 @@ class SMMAsset:
             return None
         url = data.get("object_url")
         if not isinstance(url, str):
+            LOGGER.error("Invalid next search URL")
             raise SMMMalformedDataError("next search", TypeError("expected an object_url string"))
         try:
             parts = urlsplit(url).path.rstrip("/").split("/")
             if parts[-2] == "search":
                 return SMMSearch(self.connection, positive_id(parts[-1]))
         except (IndexError, ValueError) as exc:
+            LOGGER.error("Invalid next search URL")
             raise SMMMalformedDataError("next search", exc) from exc
+        LOGGER.error("Invalid next search URL")
         raise SMMMalformedDataError("next search", ValueError("Invalid search URL"))
 
     def get_asset_data(self):

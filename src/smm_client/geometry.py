@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING
 
 import requests
 
+from smm_client._logging import LOGGER
 from smm_client._responses import positive_id
 from smm_client.types import SMMParseError
 
@@ -25,6 +26,7 @@ def _parse_features_pk(result: requests.Response, context: str) -> int | None:
     try:
         return positive_id(result.json()["features"][0]["properties"]["pk"])
     except (ValueError, KeyError, IndexError, TypeError) as exc:
+        LOGGER.error("Invalid feature creation response")
         raise SMMParseError(context, exc) from exc
 
 

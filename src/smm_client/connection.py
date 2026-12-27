@@ -7,7 +7,6 @@ Search Management Map Connection Handlers
 
 from __future__ import annotations
 
-import logging
 from http import HTTPStatus
 from math import isfinite
 from urllib.parse import urlsplit
@@ -18,6 +17,7 @@ from requests.adapters import HTTPAdapter
 from urllib3.exceptions import ReadTimeoutError
 from urllib3.util import Retry
 
+from smm_client._logging import LOGGER
 from smm_client._responses import decode_json, positive_id, records, require_object
 from smm_client.assets import SMMAsset, SMMAssetStatusValue, SMMAssetType
 from smm_client.missions import SMMMission, SMMMissionAssetStatusValue
@@ -36,8 +36,6 @@ from smm_client.types import (
     SMMTimeoutError,
     SMMUnexpectedRedirectError,
 )
-
-_LOGGER = logging.getLogger("smm_client")
 
 # Retry only transient GET responses. Keep transport errors intact and bound
 # the wait even if the server sends a very large Retry-After value.
@@ -61,6 +59,7 @@ def _parse_redirect_id(resource: str, url: str) -> int:
         parts = urlsplit(url).path.rstrip("/").split("/")
         return positive_id(parts[-2])
     except (IndexError, ValueError) as exc:
+        LOGGER.error("Invalid creation redirect for %s", resource)
         raise SMMUnexpectedRedirectError(resource, url) from exc
 
 
@@ -200,17 +199,21 @@ class SMMConnection:
         self._ensure_open()
         url = self._url(path) if path is not None else self.base_url
         # Keep URLs, headers, bodies and exception text out of log records.
-        _LOGGER.debug("Sending %s request", method)
+        LOGGER.debug("Sending %s request", method)
         try:
             response = self.session.request(method, url, timeout=self.timeout, **kwargs)
-            _LOGGER.debug("%s response status %d", method, response.status_code)
+            LOGGER.debug("%s response status %d", method, response.status_code)
             response.raise_for_status()
         except requests.HTTPError as exc:
-            raise _HTTP_ERRORS[method](path or "/", exc) from exc
+            error = _HTTP_ERRORS[method](path or "/", exc)
+            LOGGER.error("%s request failed (HTTP status %s)", method, error.status_code)
+            raise error from exc
         except requests.RequestException as exc:
             # Requests wraps timeouts while consuming the body in ConnectionError.
             if isinstance(exc, requests.Timeout) or (exc.args and isinstance(exc.args[0], ReadTimeoutError)):
+                LOGGER.error("%s request timed out", method)
                 raise SMMTimeoutError(f"{method} request timed out after {self.timeout} seconds") from exc
+            LOGGER.error("%s request failed (%s)", method, type(exc).__name__)
             raise SMMRequestError(f"{method} request failed ({type(exc).__name__})") from exc
         return response
 
@@ -219,6 +222,7 @@ class SMMConnection:
         if isinstance(self.session.auth, _BearerAuth):
             return {}
         if "csrftoken" not in self.session.cookies:
+            LOGGER.error("Cannot send request without a CSRF token")
             raise error
         return {"X-CSRFToken": str(self.session.cookies["csrftoken"])}
 
@@ -299,10 +303,13 @@ class SMMConnection:
         self.session.cookies.clear()
         self.get()
         if "csrftoken" not in self.session.cookies:
+            LOGGER.error("Login failed: missing CSRF cookie")
             raise SMMCSRFTokenError
         self.post("/accounts/login/", data={"username": self.username, "password": password})
         if "sessionid" not in self.session.cookies:
+            LOGGER.error("Login failed: missing session cookie")
             raise SMMLoginNoSessionError
+        LOGGER.info("Login successful")
 
     def get_assets(self) -> list[SMMAsset]:
         """
@@ -470,7 +477,10 @@ class SMMConnection:
         """
         res = self.post("/mission/new/", {"mission_name": name, "mission_description": description})
         if res.status_code == requests.codes["ok"]:
-            return SMMMission(self, _parse_redirect_id("mission", res.url), name)
+            mission = SMMMission(self, _parse_redirect_id("mission", res.url), name)
+            LOGGER.info("Mission created")
+            return mission
+        LOGGER.error("Unexpected mission creation status %d", res.status_code)
         return None
 
     def create_organization(self, name: str) -> SMMOrganization:
@@ -482,6 +492,7 @@ class SMMConnection:
             org_json = res.json()
             return SMMOrganization(self, org_json["id"], org_json["name"])
         except (ValueError, KeyError, TypeError) as exc:
+            LOGGER.error("Invalid organization creation response")
             raise SMMParseError("organization", exc) from exc
 
     def get_or_create_organization(self, name: str) -> SMMOrganization:
