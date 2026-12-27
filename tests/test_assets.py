@@ -69,4 +69,5 @@ def test_asset_context(asset, http):
     assert asset.get_asset_data()["name"] == asset.name
     assert SMMMission.get_mission_for_asset(asset) is None
     mission = SMMMission.get_mission_for_asset(asset)
+    assert mission is not None
     assert (mission.id, mission.name) == (4, "Coast")

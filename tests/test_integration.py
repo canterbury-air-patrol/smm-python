@@ -31,8 +31,10 @@ def test_asset_search_workflow():
         with client.session:
             (asset,) = client.get_assets()
             search = asset.get_next_search(-43, 172)
+            assert search is not None
             assert search.queue(asset)
             data = search.begin(asset)
+            assert data is not None
             assert data.id == 31
             assert [(point.lat, point.lng) for point in data.coords] == [(-43, 172), (-44, 173)]
             assert search.finished(asset)
