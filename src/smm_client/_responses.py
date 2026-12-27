@@ -1,6 +1,16 @@
 """Validate the containers and fields used by resource parsers."""
 
-from smm_client.types import SMMMalformedDataError, SMMMissingKeyError
+from requests import Response
+
+from smm_client.types import SMMJSONDecodeError, SMMMalformedDataError, SMMMissingKeyError
+
+
+def decode_json(response: Response, path: str):
+    """Wrap invalid JSON consistently for GET and POST responses."""
+    try:
+        return response.json()
+    except ValueError as exc:
+        raise SMMJSONDecodeError(path, exc) from exc
 
 
 def require_object(value: object, resource: str, *fields: str) -> dict:
@@ -27,3 +37,12 @@ def list_field(data: object, path: str, key: str) -> list:
 def records(data: object, path: str, key: str, *fields: str) -> list[dict]:
     """Validate every row before returning a resource collection."""
     return [require_object(item, key, *fields) for item in list_field(data, path, key)]
+
+
+def positive_id(value: object) -> int:
+    """Normalize numeric strings from Django's GeoJSON serializer and URL paths."""
+    if isinstance(value, str) and value.isascii() and value.isdecimal():
+        value = int(value)
+    if not isinstance(value, int) or isinstance(value, bool) or value <= 0:
+        raise ValueError("Expected a positive integer ID")
+    return value
