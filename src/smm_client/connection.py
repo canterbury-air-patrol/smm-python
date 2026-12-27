@@ -80,7 +80,7 @@ class SMMConnection:
         elif not token or not token.isascii() or not token.isprintable() or " " in token:
             raise ValueError("Expected a nonempty API token without whitespace or control characters")
 
-        self.base_url = url
+        self.base_url = url.rstrip("/")
         self.username = username
         self.password = password
         self.session = requests.Session()
@@ -90,7 +90,8 @@ class SMMConnection:
             self.login()
 
     def _url(self, path: str) -> str:
-        return f"{self.base_url.rstrip('/')}/{path.lstrip('/')}"
+        """Join a path to the installation URL. Internal paths use a leading slash."""
+        return f"{self.base_url}/{path.lstrip('/')}"
 
     def _csrf_headers(self, error: type[SMMPostCSRFError | SMMDeleteCSRFError]) -> dict[str, str]:
         if isinstance(self.session.auth, _BearerAuth):
