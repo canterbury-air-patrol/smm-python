@@ -7,8 +7,10 @@ Search Management Map - Assets
 
 from __future__ import annotations
 
-from json import JSONDecodeError
+from http import HTTPStatus
+from urllib.parse import urlsplit
 
+from smm_client._responses import decode_json, positive_id, require_object
 from smm_client.search import SMMSearch
 from smm_client.types import SMMMalformedDataError, SMMPoint
 
@@ -42,7 +44,7 @@ class SMMAssetStatus:
             self.inop = data["inop"]
             self.since = data["since"]
             self.notes = data["notes"]
-        except KeyError as exc:
+        except (KeyError, TypeError) as exc:
             raise SMMMalformedDataError("asset status", exc) from exc
 
     def __str__(self) -> str:
@@ -62,13 +64,13 @@ class SMMAssetCommand:
             self.issued = data["issued"]
             self.issued_by = data["issued_by"]
             self.command = data["action_txt"]
-            if "latitude" in data and "longitude" in data:
+            if "latitude" in data or "longitude" in data:
                 self.position = SMMPoint(data["latitude"], data["longitude"])
             self.reason = data["reason"]
             self.responded_by = data["response"]["by"]
             self.response_type = data["response"]["type"]
             self.response_message = data["response"]["message"]
-        except KeyError as exc:
+        except (KeyError, TypeError, ValueError) as exc:
             raise SMMMalformedDataError("asset command", exc) from exc
 
     def __str__(self) -> str:
@@ -96,7 +98,7 @@ class SMMAsset:
         Returns:
             SMMAssetStatus: The current status object, or None if no status is found.
         """
-        data = self.connection.get_json(self.__url_component("status/"))
+        data = require_object(self.connection.get_json(self.__url_component("status/")), "asset status")
         return SMMAssetStatus(self, data) if data else None
 
     def set_status(self, status: str, notes: str) -> None:
@@ -122,9 +124,11 @@ class SMMAsset:
         Returns:
             SMMAssetCommand: The active command, or None if no command is assigned.
         """
-        data = self.connection.get_json(self.__url_component("command/"))
-        data = data["command"] if data and "command" in data and "issued" in data["command"] else None
-        return SMMAssetCommand(self, data) if data else None
+        data = require_object(self.connection.get_json(self.__url_component("command/")), "asset command")
+        if not data:
+            return None
+        command = require_object(data, "asset command", "command")["command"]
+        return None if command == {} else SMMAssetCommand(self, command)
 
     def set_position(
         self, lat: float, lon: float, fix: int, alt: int | None, heading: int | None
@@ -143,43 +147,50 @@ class SMMAsset:
         Returns:
             SMMAssetCommand: The current asset command, if any, returned by the server.
         """
-        data = self.connection.post(
-            f"/data/assets/{self.id}/position/add/",
+        path = f"/data/assets/{self.id}/position/add/"
+        response = self.connection.post(
+            path,
             data={"lat": lat, "lon": lon, "fix": fix, "alt": alt, "heading": heading},
         )
-        try:
-            return SMMAssetCommand(self, data.json())
-        except JSONDecodeError:
+        if response.status_code == HTTPStatus.NO_CONTENT or response.text.strip() == "Continue":
             return None
+        command = decode_json(response, path)
+        return None if command == {} else SMMAssetCommand(self, command)
 
     def get_next_search(self, lat: float, lon: float) -> SMMSearch | None:
         """
         Get the nearest search for this asset
         Note: queued searches will be run in order before unqueued searches are looked for by distance
         """
-        data = self.connection.post(
-            "/search/find/closest/", data={"asset_id": self.id, "latitude": lat, "longitude": lon}
-        )
-        try:
-            json_data = data.json()
-            if "object_url" not in json_data:
-                return None
-            search_id = list(filter(len, json_data["object_url"].split("/")))[-1]
-            return SMMSearch(self.connection, search_id)
-        except (JSONDecodeError, KeyError, IndexError):
+        path = "/search/find/closest/"
+        response = self.connection.post(path, data={"asset_id": self.id, "latitude": lat, "longitude": lon})
+        if response.status_code == HTTPStatus.NO_CONTENT:
             return None
+        data = require_object(decode_json(response, path), "next search")
+        if not data or data.get("object_url") == "/":
+            return None
+        url = data.get("object_url")
+        if not isinstance(url, str):
+            raise SMMMalformedDataError("next search", TypeError("expected an object_url string"))
+        try:
+            parts = urlsplit(url).path.rstrip("/").split("/")
+            if parts[-2] == "search":
+                return SMMSearch(self.connection, positive_id(parts[-1]))
+        except (IndexError, ValueError) as exc:
+            raise SMMMalformedDataError("next search", exc) from exc
+        raise SMMMalformedDataError("next search", ValueError("Invalid search URL"))
 
     def get_asset_data(self):
         """
         Get the current data for this asset
         """
-        return self.connection.get_json(self.__url_component(""))
+        return require_object(self.connection.get_json(self.__url_component("")), "asset")
 
     def get_mission_data(self):
         """
         Get the mission/search context for this asset
         """
-        return self.connection.get_json(self.__url_component("mission/"))
+        return require_object(self.connection.get_json(self.__url_component("mission/")), "asset mission")
 
     def __str__(self) -> str:
         return f"{self.name} ({self.id})"

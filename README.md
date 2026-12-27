@@ -135,6 +135,29 @@ except SMMError as e:
 
 `LatitudeError` and `LongitudeError` (both `ValueError` subclasses) are raised by `SMMPoint` when coordinates are out of range.
 
+### Empty results and malformed data
+
+Collection methods return `[]` for an empty list. A missing collection key raises
+`SMMMissingKeyError`. An invalid container or an incomplete record raises
+`SMMMalformedDataError`. For example, `{"external_references": []}` is valid,
+but `{"external_references": [{}]}` is missing the reference fields.
+
+| Method | When a successful response returns `None` |
+| --- | --- |
+| `asset.get_status()`, `asset.get_command()` | An empty object, including an empty nested command |
+| `asset.set_position(...)` | No command was returned (`{}`, `Continue` or HTTP 204) |
+| `asset.get_next_search(...)` | An empty object, a root-only `object_url` of `/` or HTTP 204 |
+| `SMMMission.get_mission_for_asset(asset)` | Both mission ID and name are absent |
+| `search.get_data()`, `search.begin(asset)` | An empty object or an empty `features` list. Beginning a search also accepts `Unavailable` or HTTP 204. |
+
+HTTP failures still raise the method-specific HTTP exception, including a
+404 when looking for a search. Invalid JSON in these operations raises
+`SMMJSONDecodeError`. Invalid creation redirects raise
+`SMMUnexpectedRedirectError`. An unparseable organization or GeoJSON
+creation response raises `SMMParseError`. Mission and geometry creation
+helpers retain their existing `None` result for successful statuses other
+than HTTP 200.
+
 ---
 
 ## Assets

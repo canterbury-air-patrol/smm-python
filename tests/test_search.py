@@ -4,7 +4,7 @@ import pytest
 from responses.matchers import urlencoded_params_matcher
 
 from smm_client.search import SMMSearch
-from smm_client.types import SMMMalformedDataError
+from smm_client.types import SMMJSONDecodeError, SMMMalformedDataError
 
 
 @pytest.fixture
@@ -47,3 +47,38 @@ def test_unavailable_search(search, http, asset):
     assert search.begin(asset) is None
     http.post(url + "finished/", body="Inactive", match=match)
     assert not search.finished(asset)
+
+
+@pytest.mark.parametrize("payload", [{}, {"features": []}])
+def test_empty_search(search, http, asset, payload):
+    url = search.connection.base_url + "/search/31/"
+    http.get(url, json=payload)
+    http.post(url + "begin/", json=payload)
+    assert search.get_data() is None
+    assert search.begin(asset) is None
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        [],
+        {"features": None},
+        {"features": {}},
+        {"features": [None]},
+        {"features": [{"id": 31, "properties": {}, "geometry": {"coordinates": [[172, 91]]}}]},
+    ],
+)
+def test_invalid_search(search, http, asset, payload):
+    url = search.connection.base_url + "/search/31/"
+    http.get(url, json=payload)
+    http.post(url + "begin/", json=payload)
+    with pytest.raises(SMMMalformedDataError):
+        search.get_data()
+    with pytest.raises(SMMMalformedDataError):
+        search.begin(asset)
+
+
+def test_invalid_begin_response(search, http, asset):
+    http.post(search.connection.base_url + "/search/31/begin/", body="<html>invalid</html>")
+    with pytest.raises(SMMJSONDecodeError):
+        search.begin(asset)

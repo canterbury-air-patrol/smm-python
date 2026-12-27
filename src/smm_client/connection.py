@@ -15,7 +15,7 @@ from requests.adapters import HTTPAdapter
 from urllib3.exceptions import ReadTimeoutError
 from urllib3.util import Retry
 
-from smm_client._responses import records, require_object
+from smm_client._responses import decode_json, positive_id, records, require_object
 from smm_client.assets import SMMAsset, SMMAssetStatusValue, SMMAssetType
 from smm_client.missions import SMMMission, SMMMissionAssetStatusValue
 from smm_client.organizations import SMMOrganization
@@ -24,7 +24,6 @@ from smm_client.types import (
     SMMDeleteCSRFError,
     SMMDeleteHTTPError,
     SMMGetHTTPError,
-    SMMJSONDecodeError,
     SMMLoginNoSessionError,
     SMMParseError,
     SMMPostCSRFError,
@@ -54,10 +53,7 @@ _HTTP_ERRORS = {"GET": SMMGetHTTPError, "POST": SMMPostHTTPError, "DELETE": SMMD
 def _parse_redirect_id(resource: str, url: str) -> int:
     try:
         parts = urlsplit(url).path.rstrip("/").split("/")
-        candidate = parts[-2]
-        if candidate.isascii() and candidate.isdecimal() and (resource_id := int(candidate)) > 0:
-            return resource_id
-        raise SMMUnexpectedRedirectError(resource, url)
+        return positive_id(parts[-2])
     except (IndexError, ValueError) as exc:
         raise SMMUnexpectedRedirectError(resource, url) from exc
 
@@ -190,10 +186,7 @@ class SMMConnection:
             SMMRequestError: If the request fails or returns non-JSON content.
         """
         response = self._request("GET", path, headers={"Accept": "application/json"})
-        try:
-            return response.json()
-        except ValueError as exc:
-            raise SMMJSONDecodeError(path, exc) from exc
+        return decode_json(response, path)
 
     def post(self, path: str, data=None) -> requests.Response:
         """

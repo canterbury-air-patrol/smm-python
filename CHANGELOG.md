@@ -22,6 +22,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `SMMConnection` and `SMMPoint` exported from the top-level `smm_client` package
 
 ### Fixed
+- Malformed resource collections, redirect IDs and search responses now raise
+  SMM exceptions. Empty search feature lists return `None` for both retrieval
+  and search start. Search URL IDs and GeoJSON creation IDs are parsed as integers.
+- Position updates recognize empty commands and `Continue`. Invalid response
+  bodies no longer silently indicate an absent command or search.
 - Plain `get()` now raises `SMMGetHTTPError` for HTTP 4xx and 5xx responses.
 - `SMMMission.close()` now uses POST and `SMMMission.remove_asset()` uses DELETE.
   Both report HTTP errors and unexpected login redirects. Deploy the corresponding

@@ -4,7 +4,7 @@ import pytest
 from responses.matchers import urlencoded_params_matcher
 
 from smm_client.missions import SMMMission
-from smm_client.types import SMMMalformedDataError
+from smm_client.types import SMMJSONDecodeError, SMMMalformedDataError
 
 COMMAND = {
     "id": 2,
@@ -71,3 +71,64 @@ def test_asset_context(asset, http):
     mission = SMMMission.get_mission_for_asset(asset)
     assert mission is not None
     assert (mission.id, mission.name) == (4, "Coast")
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        [],
+        {"command": []},
+        {"command": {"id": 1}},
+        {"command": {**COMMAND, "response": None}},
+        {"command": {**COMMAND, "latitude": 91}},
+    ],
+)
+def test_invalid_command(asset, http, payload):
+    http.get(asset.connection.base_url + "/assets/7/command/", json=payload)
+    with pytest.raises(SMMMalformedDataError):
+        asset.get_command()
+
+
+def test_empty_asset_responses(asset, http):
+    url = asset.connection.base_url
+    http.get(url + "/assets/7/command/", json={"command": {}})
+    assert asset.get_command() is None
+    http.get(url + "/assets/7/status/", json=[])
+    with pytest.raises(SMMMalformedDataError):
+        asset.get_status()
+    position = url + "/data/assets/7/position/add/"
+    http.post(position, body="Continue")
+    http.post(position, json={})
+    http.post(position, body="invalid")
+    for _ in range(2):
+        assert asset.set_position(-43, 172, 1, None, None) is None
+    with pytest.raises(SMMJSONDecodeError):
+        asset.set_position(-43, 172, 1, None, None)
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        [],
+        {"object_url": None},
+        {"object_url": "/search/bad/"},
+        {"object_url": "bad"},
+        {"object_url": "/assets/4/"},
+        {"error": "bad"},
+    ],
+)
+def test_malformed_next_search(asset, http, payload):
+    http.post(asset.connection.base_url + "/search/find/closest/", json=payload)
+    with pytest.raises(SMMMalformedDataError):
+        asset.get_next_search(-43, 172)
+
+
+def test_next_search_response(asset, http):
+    url = asset.connection.base_url + "/search/find/closest/"
+    http.post(url, status=204)
+    http.post(url, body="invalid")
+    http.post(url, json={"object_url": "/search/31/?source=queue"})
+    assert asset.get_next_search(-43, 172) is None
+    with pytest.raises(SMMJSONDecodeError):
+        asset.get_next_search(-43, 172)
+    assert asset.get_next_search(-43, 172).id == 31

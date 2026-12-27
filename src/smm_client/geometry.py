@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING
 
 import requests
 
+from smm_client._responses import positive_id
 from smm_client.types import SMMParseError
 
 if TYPE_CHECKING:
@@ -22,8 +23,8 @@ def _parse_features_pk(result: requests.Response, context: str) -> int | None:
     if result.status_code != requests.codes["ok"]:
         return None
     try:
-        return result.json()["features"][0]["properties"]["pk"]
-    except (ValueError, KeyError, IndexError) as exc:
+        return positive_id(result.json()["features"][0]["properties"]["pk"])
+    except (ValueError, KeyError, IndexError, TypeError) as exc:
         raise SMMParseError(context, exc) from exc
 
 

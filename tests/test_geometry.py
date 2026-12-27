@@ -33,10 +33,25 @@ def test_create_search(connection, http, shape, method, path, options):
     assert create(100, SMMAssetType(connection, 2, "Boat"), **options) == 31
 
 
-@pytest.mark.parametrize("payload", [{}, {"features": []}, {"features": [{"properties": {}}]}])
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {},
+        {"features": []},
+        {"features": None},
+        {"features": [{"properties": {}}]},
+        {"features": [{"properties": {"pk": None}}]},
+    ],
+)
 def test_missing_search_id(connection, http, payload):
     poi = SMMPoi(SMMMission(connection, 4, "Coast"), 12)
     http.post(connection.base_url + "/search/sector/create/", json=payload)
     with pytest.raises(SMMParseError) as error:
         poi.create_sector_search(100, SMMAssetType(connection, 2, "Boat"))
     assert error.value.resource == "sector search"
+
+
+def test_string_feature_id(connection, http):
+    poi = SMMPoi(SMMMission(connection, 4, "Coast"), 12)
+    http.post(connection.base_url + "/search/sector/create/", json={"features": [{"properties": {"pk": "31"}}]})
+    assert poi.create_sector_search(100, SMMAssetType(connection, 2, "Boat")) == 31

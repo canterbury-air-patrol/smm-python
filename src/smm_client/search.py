@@ -7,9 +7,10 @@ Search Management Map - Search
 
 from __future__ import annotations
 
-from json import JSONDecodeError
+from http import HTTPStatus
 from typing import TYPE_CHECKING
 
+from smm_client._responses import decode_json, list_field, require_object
 from smm_client.types import SMMMalformedDataError, SMMPoint
 
 if TYPE_CHECKING:
@@ -24,12 +25,22 @@ class SMMSearchData:
     """
 
     def __init__(self, geojson):
+        feature = require_object(geojson, "search", "id", "properties", "geometry")
+        self.id = feature["id"]
+        self.properties = require_object(feature["properties"], "search properties")
+        geometry = require_object(feature["geometry"], "search geometry", "coordinates")
+        coordinates = list_field(geometry, "search geometry", "coordinates")
         try:
-            self.id = geojson["id"]
-            self.properties = geojson["properties"]
-            self.coords = [SMMPoint(p[1], p[0]) for p in geojson["geometry"]["coordinates"]]
-        except (KeyError, IndexError, TypeError) as exc:
-            raise SMMMalformedDataError("search", exc) from exc
+            self.coords = [SMMPoint(p[1], p[0]) for p in coordinates]
+        except (KeyError, IndexError, TypeError, ValueError) as exc:
+            raise SMMMalformedDataError("search coordinates", exc) from exc
+
+
+def _search_data(data: object, path: str) -> SMMSearchData | None:
+    if data == {}:
+        return None
+    features = list_field(data, path, "features")
+    return SMMSearchData(features[0]) if features else None
 
 
 class SMMSearch:
@@ -48,11 +59,8 @@ class SMMSearch:
         """
         Get the data for this search
         """
-        res = self.connection.get_json(self.__url_component(None))
-        try:
-            return SMMSearchData(res["features"][0])
-        except KeyError:
-            return None
+        path = self.__url_component(None)
+        return _search_data(self.connection.get_json(path), path)
 
     def queue(self, asset: SMMAsset | None) -> bool:
         """
@@ -68,11 +76,11 @@ class SMMSearch:
         """
         Begin this search with asset
         """
-        res = self.connection.post(self.__url_component("begin/"), data={"asset_id": asset.id})
-        try:
-            return SMMSearchData(res.json()["features"][0])
-        except JSONDecodeError:
+        path = self.__url_component("begin/")
+        res = self.connection.post(path, data={"asset_id": asset.id})
+        if res.status_code == HTTPStatus.NO_CONTENT or res.text.strip() == "Unavailable":
             return None
+        return _search_data(decode_json(res, path), path)
 
     def finished(self, asset: SMMAsset) -> bool:
         """
