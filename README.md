@@ -18,6 +18,7 @@ Python client library for [Search Management Map (SMM)](https://github.com/cante
 - [Organizations](#organizations)
 - [Searches](#searches)
 - [Running tests](#running-tests)
+- [Publishing releases](#publishing-releases)
 - [License](#license)
 
 ---
@@ -353,6 +354,27 @@ Formatting, linting and mypy then run on Python 3.12.
 
 For a focused run without the coverage threshold, use
 `venv/bin/python -m pytest tests/test_assets.py`.
+
+## Publishing releases
+
+Before the first release, configure a [PyPI Trusted Publisher](https://docs.pypi.org/trusted-publishers/adding-a-publisher/)
+for the existing `smm-client` project. Use these settings.
+
+| Field | Value |
+| --- | --- |
+| GitHub owner | `canterbury-air-patrol` |
+| Repository | `smm-python` |
+| Workflow filename | `publish.yml` |
+| Environment | `pypi` |
+
+Restrict the GitHub `pypi` environment to release tags and configure any required
+reviewers before publishing. No PyPI API token is needed.
+
+Update `__version__` in `src/smm_client/__about__.py` and the changelog before
+tagging a release. Pushing a numeric `MAJOR.MINOR.PATCH` tag without a `v`
+prefix starts the release workflow. The tag must match the installed package
+version. Once all tests and quality checks pass, the publish job uploads the
+exact wheel and source archive from the Python 3.12 job.
 
 ## License
 
