@@ -82,7 +82,7 @@ class ConnectionTests(unittest.TestCase):
             {"token": "example", "password": "pass"},
         ):
             with self.subTest(kwargs=kwargs), self.assertRaises(ValueError):
-                SMMConnection(URL, **kwargs)
+                SMMConnection(URL, kwargs.get("username"), kwargs.get("password"), token=kwargs.get("token"))
         self.send.assert_not_called()
 
     def test_password_login_and_csrf(self):

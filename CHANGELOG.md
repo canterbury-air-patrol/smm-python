@@ -8,6 +8,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Requests default to a 30-second connect and read timeout. Configure it with
+  `SMMConnection(..., timeout=10)` or `SMMConnection.default_timeout`.
+- Timeouts raise `SMMTimeoutError` and other network failures raise `SMMRequestError`.
 - Bearer authentication via `SMMConnection(url, token=...)` and token inspection via `get_current_token()`.
 - Custom exception hierarchy rooted at `SMMError` for structured error handling.
   Specific types: `SMMAuthenticationError`, `SMMCSRFTokenError`, `SMMLoginNoSessionError`,
@@ -18,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `SMMConnection` and `SMMPoint` exported from the top-level `smm_client` package
 
 ### Fixed
+- Plain `get()` now raises `SMMGetHTTPError` for HTTP 4xx and 5xx responses.
 - `SMMMission.close()` now uses POST and `SMMMission.remove_asset()` uses DELETE.
   Both report HTTP errors and unexpected login redirects. Deploy the corresponding
   SMM server changes (`eef7203` and `4a7aa56`) before upgrading the client.

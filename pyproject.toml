@@ -27,6 +27,7 @@ classifiers = [
 ]
 dependencies = [
   "requests>=2.34.2",
+  "urllib3>=1.26,<3",
 ]
 
 [project.urls]
