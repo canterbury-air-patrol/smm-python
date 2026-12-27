@@ -47,26 +47,61 @@ class SMMUser:
         self.username = username
 
 
+class _BearerAuth(requests.auth.AuthBase):
+    """Apply the explicit credential even when requests finds a netrc entry."""
+
+    def __init__(self, token: str) -> None:
+        self._token = token
+
+    def __call__(self, request: requests.PreparedRequest) -> requests.PreparedRequest:
+        request.headers["Authorization"] = f"Bearer {self._token}"
+        return request
+
+
 class SMMConnection:
     # pylint: disable=R0904
     """
     Manages the connection and authentication to a Search Management Map (SMM) server.
     """
 
-    def __init__(self, url: str, username: str, password: str) -> None:
-        """
-        Initializes the connection and logs in to the SMM server.
+    def __init__(
+        self, url: str, username: str | None = None, password: str | None = None, *, token: str | None = None
+    ) -> None:
+        """Log in with a username and password or send a bearer token on each request.
 
-        Args:
-            url (str): The base URL of the SMM server.
-            username (str): The username for authentication.
-            password (str): The password for authentication.
+        Token authentication makes no initial request. Call get_current_token()
+        to check the credential and inspect its grant.
         """
+        if token is None:
+            if username is None or password is None:
+                raise ValueError("Provide a username and password or an API token")
+        elif username is not None or password is not None:
+            raise ValueError("Cannot combine an API token with a username or password")
+        elif not token or not token.isascii() or not token.isprintable() or " " in token:
+            raise ValueError("Expected a nonempty API token without whitespace or control characters")
+
         self.base_url = url
         self.username = username
         self.password = password
         self.session = requests.Session()
-        self.login()
+        if token is not None:
+            self.session.auth = _BearerAuth(token)
+        else:
+            self.login()
+
+    def _url(self, path: str) -> str:
+        return f"{self.base_url.rstrip('/')}/{path.lstrip('/')}"
+
+    def _csrf_headers(self, error: type[SMMPostCSRFError | SMMDeleteCSRFError]) -> dict[str, str]:
+        if isinstance(self.session.auth, _BearerAuth):
+            return {}
+        if "csrftoken" not in self.session.cookies:
+            raise error
+        return {"X-CSRFToken": str(self.session.cookies["csrftoken"])}
+
+    def get_current_token(self) -> dict:
+        """Retrieve the current token's scope, resource IDs, permissions and expiry."""
+        return self.get_json("/tokens/current/")
 
     def get(self, path=None) -> requests.Response:
         """
@@ -78,7 +113,7 @@ class SMMConnection:
         Returns:
             requests.Response: The response from the server.
         """
-        url = f"{self.base_url}/{path}" if path else self.base_url
+        url = self._url(path) if path else self.base_url
         return self.session.get(url)
 
     def get_json(self, path: str):
@@ -94,7 +129,7 @@ class SMMConnection:
         Raises:
             SMMRequestError: If the request fails or returns non-JSON content.
         """
-        url = f"{self.base_url}/{path}"
+        url = self._url(path)
         response = self.session.get(url, headers={"Accept": "application/json"})
         try:
             response.raise_for_status()
@@ -118,11 +153,8 @@ class SMMConnection:
         Raises:
             SMMRequestError: If the request fails or CSRF token is missing.
         """
-        if "csrftoken" not in self.session.cookies:
-            raise SMMPostCSRFError
-
-        url = f"{self.base_url}/{path}"
-        response = self.session.post(url, data=data, headers={"X-CSRFToken": str(self.session.cookies["csrftoken"])})
+        headers = self._csrf_headers(SMMPostCSRFError)
+        response = self.session.post(self._url(path), data=data, headers=headers)
         try:
             response.raise_for_status()
         except requests.HTTPError as exc:
@@ -142,11 +174,8 @@ class SMMConnection:
         Raises:
             SMMRequestError: If the request fails or CSRF token is missing.
         """
-        if "csrftoken" not in self.session.cookies:
-            raise SMMDeleteCSRFError
-
-        url = f"{self.base_url}/{path}"
-        response = self.session.delete(url, headers={"X-CSRFToken": str(self.session.cookies["csrftoken"])})
+        headers = self._csrf_headers(SMMDeleteCSRFError)
+        response = self.session.delete(self._url(path), headers=headers)
         try:
             response.raise_for_status()
         except requests.HTTPError as exc:
@@ -155,8 +184,10 @@ class SMMConnection:
 
     def login(self) -> None:
         """
-        Authenticates with the SMM server using the provided credentials.
+        Log in again with password credentials. Token connections need no login.
         """
+        if isinstance(self.session.auth, _BearerAuth):
+            return
         self.get()
         if "csrftoken" not in self.session.cookies:
             raise SMMCSRFTokenError
