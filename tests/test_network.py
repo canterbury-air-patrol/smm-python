@@ -1,15 +1,16 @@
 """Timeouts and network errors at the Requests boundary."""
 
-from unittest.mock import patch
+from io import BytesIO
+from unittest.mock import call, patch
 
 import pytest
 import requests
 from responses.matchers import request_kwargs_matcher
-from urllib3 import HTTPConnectionPool
+from urllib3 import HTTPConnectionPool, HTTPResponse
 from urllib3.exceptions import ReadTimeoutError
 
 from smm_client import SMMConnection
-from smm_client.types import SMMGetHTTPError, SMMRequestError, SMMTimeoutError
+from smm_client.types import SMMDeleteHTTPError, SMMGetHTTPError, SMMPostHTTPError, SMMRequestError, SMMTimeoutError
 
 URL = "https://smm.example.org/map"
 
@@ -74,3 +75,46 @@ def test_plain_get_http_error(http, connection):
     with pytest.raises(SMMGetHTTPError) as error:
         connection.get("/assets/")
     assert isinstance(error.value.__cause__, requests.HTTPError)
+
+
+def test_transient_get_retries_with_exponential_backoff():
+    # Mock below urllib3 so the real adapter runs its retry and sleep logic.
+    replies = [
+        HTTPResponse(status=status, body=BytesIO(b'{"assets": []}'), preload_content=False)
+        for status in (502, 503, 504, 200)
+    ]
+    client = SMMConnection("http://smm.example.org", token="example")
+    client.session.trust_env = False
+    with (
+        client.session,
+        patch.object(HTTPConnectionPool, "_make_request", side_effect=replies) as send,
+        patch("time.sleep") as sleep,
+    ):
+        assert client.get_assets() == []
+        assert send.call_count == 4
+        assert sleep.call_args_list == [call(1), call(2)]
+
+
+def test_retry_exhaustion_preserves_http_error(connection, http):
+    http.get(URL + "/assets/", status=503)
+    with pytest.raises(SMMGetHTTPError) as error:
+        connection.get_json("assets/")
+    assert len(http.calls) == 4
+    assert isinstance(error.value.__cause__, requests.HTTPError)
+    assert error.value.__cause__.response.status_code == 503
+
+
+@pytest.mark.parametrize(
+    ("method", "status", "error"),
+    [
+        ("get", 429, SMMGetHTTPError),
+        ("get", 500, SMMGetHTTPError),
+        ("post", 503, SMMPostHTTPError),
+        ("delete", 504, SMMDeleteHTTPError),
+    ],
+)
+def test_no_retry_for_writes_or_unlisted_statuses(connection, http, method, status, error):
+    http.add(method.upper(), URL + "/assets/", status=status, headers={"Retry-After": "120"})
+    with pytest.raises(error):
+        getattr(connection, method)("assets/")
+    assert len(http.calls) == 1

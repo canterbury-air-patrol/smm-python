@@ -48,7 +48,7 @@ smm = SMMConnection(
 
 Username and password connections call `login()` automatically.
 
-### Network timeouts
+### Network timeouts and retries
 
 All requests, including login, use a 30-second timeout by default. Pass a
 positive, finite number of seconds as `timeout` for one connection. Set
@@ -59,6 +59,14 @@ The timeout applies separately to establishing the connection and waiting
 between reads. A whole operation can take longer. Catch `SMMTimeoutError`
 for timeouts or `SMMRequestError` for other request failures, including DNS
 and connection errors. The original exception is available as `__cause__`.
+
+For GET requests that return HTTP 502, 503 or 504, the client retries up to
+three times. The first retry is immediate, followed by waits of one and two
+seconds. This schedule ignores `Retry-After`. Each attempt has its own timeout.
+If the last response is still an HTTP error, the client raises `SMMGetHTTPError`.
+
+The client does not retry POST or DELETE requests, timeouts, or connection
+failures. If a write times out, check the server state before repeating it.
 
 ### API tokens
 

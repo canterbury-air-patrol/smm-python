@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- GET requests retry up to three times with exponential backoff on HTTP 502, 503 and 504.
 - Requests default to a 30-second connect and read timeout. Configure it with
   `SMMConnection(..., timeout=10)` or `SMMConnection.default_timeout`.
 - Timeouts raise `SMMTimeoutError` and other network failures raise `SMMRequestError`.
