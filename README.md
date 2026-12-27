@@ -330,6 +330,21 @@ if polygon:
 
 ---
 
+## Running tests
+
+With the project virtual environment set up, run the same test command as CI.
+
+```bash
+venv/bin/python -m pip install -r requirements.txt
+venv/bin/python -m pytest --cov --cov-report=term-missing
+```
+
+The suite mocks SMM HTTP requests, so it needs no server or credentials.
+Pull requests must reach 85% combined statement and branch coverage of
+`smm_client` before the workflow runs `./check-code.sh`.
+For a focused run without the coverage threshold, use
+`venv/bin/python -m pytest tests/test_assets.py`.
+
 ## License
 
 `smm-client` is distributed under the terms of the [MIT](https://spdx.org/licenses/MIT.html) license.
