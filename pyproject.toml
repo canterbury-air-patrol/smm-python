@@ -45,8 +45,12 @@ extra-dependencies = [
 [tool.hatch.envs.types.scripts]
 check = "mypy --install-types --non-interactive {args:src/smm_client tests}"
 
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+
 [tool.coverage.run]
-source_pkgs = ["smm_client", "tests"]
+source_pkgs = ["smm_client"]
 branch = true
 parallel = true
 omit = [
@@ -55,7 +59,6 @@ omit = [
 
 [tool.coverage.paths]
 smm_client = ["src/smm_client", "*/smm-client/src/smm_client"]
-tests = ["tests", "*/smm-client/tests"]
 
 [tool.ruff.lint]
 extend-ignore = ["EM101", "EM102", "TRY003"]
