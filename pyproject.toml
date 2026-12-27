@@ -64,6 +64,8 @@ smm_client = ["src/smm_client", "*/smm-client/src/smm_client"]
 extend-ignore = ["EM101", "EM102", "TRY003"]
 
 [tool.coverage.report]
+fail_under = 85
+precision = 2
 exclude_lines = [
   "no cov",
   "if __name__ == .__main__.:",
