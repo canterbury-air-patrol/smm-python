@@ -5,6 +5,8 @@
 Search Management Map - Types
 """
 
+from requests import HTTPError
+
 MIN_LATITUDE = -90.0
 MAX_LATITUDE = 90.0
 MIN_LONGITUDE = -180.0
@@ -69,13 +71,24 @@ class SMMTimeoutError(SMMRequestError):
     """The server connection or response exceeded the configured timeout."""
 
 
-class SMMGetHTTPError(SMMRequestError):
+class _SMMHTTPError(SMMRequestError):
+    """Report only the method and status. Server reason phrases can echo request data."""
+
+    method: str
+
+    def __init__(self, path: str, exc: Exception) -> None:
+        del path  # Keep the constructor signature without retaining request URLs.
+        self.status_code = exc.response.status_code if isinstance(exc, HTTPError) and exc.response is not None else None
+        status = f" (status {self.status_code})" if self.status_code is not None else ""
+        super().__init__(f"HTTP error during {self.method}{status}")
+
+
+class SMMGetHTTPError(_SMMHTTPError):
     """
     Exception raised when an HTTP GET request fails.
     """
 
-    def __init__(self, path: str, exc: Exception) -> None:
-        super().__init__(f"HTTP error during GET {path}: {exc}")
+    method = "GET"
 
 
 class SMMJSONDecodeError(SMMRequestError):
@@ -84,7 +97,8 @@ class SMMJSONDecodeError(SMMRequestError):
     """
 
     def __init__(self, path: str, exc: Exception) -> None:
-        super().__init__(f"Failed to decode JSON response from {path}: {exc}")
+        del path, exc  # Neither the URL nor the decoder message belongs in diagnostics.
+        super().__init__("Failed to decode JSON response")
 
 
 class SMMPostCSRFError(SMMRequestError):
@@ -96,13 +110,12 @@ class SMMPostCSRFError(SMMRequestError):
         super().__init__("Cannot perform POST request: Missing CSRF token. Are you logged in?")
 
 
-class SMMPostHTTPError(SMMRequestError):
+class SMMPostHTTPError(_SMMHTTPError):
     """
     Exception raised when an HTTP POST request fails.
     """
 
-    def __init__(self, path: str, exc: Exception) -> None:
-        super().__init__(f"HTTP error during POST {path}: {exc}")
+    method = "POST"
 
 
 class SMMDeleteCSRFError(SMMRequestError):
@@ -114,13 +127,12 @@ class SMMDeleteCSRFError(SMMRequestError):
         super().__init__("Cannot perform DELETE request: Missing CSRF token. Are you logged in?")
 
 
-class SMMDeleteHTTPError(SMMRequestError):
+class SMMDeleteHTTPError(_SMMHTTPError):
     """
     Exception raised when an HTTP DELETE request fails.
     """
 
-    def __init__(self, path: str, exc: Exception) -> None:
-        super().__init__(f"HTTP error during DELETE {path}: {exc}")
+    method = "DELETE"
 
 
 class SMMMissingKeyError(SMMRequestError):
@@ -129,7 +141,7 @@ class SMMMissingKeyError(SMMRequestError):
     """
 
     def __init__(self, path: str, key: str) -> None:
-        super().__init__(f"Unexpected response format from {path}: missing {key!r} key")
+        super().__init__(f"Unexpected response format: missing {key!r} key")
         self.path = path
         self.key = key
 
@@ -140,7 +152,7 @@ class SMMUnexpectedRedirectError(SMMRequestError):
     """
 
     def __init__(self, resource: str, url: str) -> None:
-        super().__init__(f"Unexpected redirect URL after creating {resource}: {url}")
+        super().__init__(f"Unexpected redirect URL after creating {resource}")
         self.resource = resource
         self.url = url
 
@@ -151,7 +163,7 @@ class SMMParseError(SMMRequestError):
     """
 
     def __init__(self, resource: str, exc: Exception) -> None:
-        super().__init__(f"Failed to parse {resource} creation response: {exc}")
+        super().__init__(f"Failed to parse {resource} creation response ({type(exc).__name__})")
         self.resource = resource
 
 
@@ -161,7 +173,8 @@ class SMMMalformedDataError(SMMRequestError):
     """
 
     def __init__(self, resource: str, exc: Exception) -> None:
-        super().__init__(f"Malformed {resource} data: {exc}")
+        label = "response" if "/" in resource or "?" in resource else resource
+        super().__init__(f"Malformed {label} data ({type(exc).__name__})")
         self.resource = resource
 
 
