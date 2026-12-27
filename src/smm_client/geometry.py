@@ -49,7 +49,7 @@ class SMMPoi(SMMGeometry):
         Create a sector search starting at this POI
         """
         result = self.connection.post(
-            "search/sector/create/",
+            "/search/sector/create/",
             data={"poi_id": self.geo_id, "asset_type_id": asset_type.id, "sweep_width": sweep_width},
         )
         return _parse_features_pk(result, "sector search")
@@ -61,7 +61,7 @@ class SMMPoi(SMMGeometry):
         Create an expanding box search starting at this POI
         """
         result = self.connection.post(
-            "search/expandingbox/create/",
+            "/search/expandingbox/create/",
             data={
                 "poi_id": self.geo_id,
                 "asset_type_id": asset_type.id,
@@ -83,7 +83,7 @@ class SMMLine(SMMGeometry):
         Create a shoreline search along this line
         """
         result = self.connection.post(
-            "search/shoreline/create/",
+            "/search/shoreline/create/",
             data={"poi_id": self.geo_id, "asset_type_id": asset_type.id, "sweep_width": sweep_width},
         )
         return _parse_features_pk(result, "shoreline search")
@@ -93,7 +93,7 @@ class SMMLine(SMMGeometry):
         Create a trackline search along this line
         """
         result = self.connection.post(
-            "search/trackline/create/",
+            "/search/trackline/create/",
             data={"poi_id": self.geo_id, "asset_type_id": asset_type.id, "sweep_width": sweep_width},
         )
         return _parse_features_pk(result, "trackline search")
@@ -103,7 +103,7 @@ class SMMLine(SMMGeometry):
         Create a creeping line ahead search along this line
         """
         result = self.connection.post(
-            "search/creepingline/create/track/",
+            "/search/creepingline/create/track/",
             data={"poi_id": self.geo_id, "asset_type_id": asset_type.id, "sweep_width": sweep_width, "width": width},
         )
         return _parse_features_pk(result, "creeping line search")
@@ -119,7 +119,7 @@ class SMMPolygon(SMMGeometry):
         Create a creeping line ahead search inside this polygon
         """
         result = self.connection.post(
-            "search/creepingline/create/polygon/",
+            "/search/creepingline/create/polygon/",
             data={"poi_id": self.geo_id, "asset_type_id": asset_type.id, "sweep_width": sweep_width},
         )
         return _parse_features_pk(result, "polygon creeping line search")

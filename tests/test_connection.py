@@ -22,6 +22,17 @@ class ConnectionTests(unittest.TestCase):
         self.send = patcher.start()
         self.addCleanup(patcher.stop)
 
+    def test_url_normalization(self):
+        for base in (URL, URL + "/", URL + "///"):
+            connection = SMMConnection(base, token="example")
+            self.assertEqual(connection.base_url, URL)
+            connection.get()
+            self.assertEqual(self.send.call_args.args[1].url, URL)
+            for prefix in ("", "/", "///"):
+                with self.subTest(base=base, prefix=prefix):
+                    connection.get(prefix + "mission/list/?only=active")
+                    self.assertEqual(self.send.call_args.args[1].url, URL + "/mission/list/?only=active")
+
     def test_token_requests(self):
         connection = SMMConnection(URL + "/", token="example")
         connection.login()
