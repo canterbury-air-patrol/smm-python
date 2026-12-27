@@ -37,6 +37,18 @@ Source = "https://github.com/canterbury-air-patrol/smm-python"
 [tool.hatch.version]
 path = "src/smm_client/__about__.py"
 
+[tool.hatch.build.targets.sdist]
+include = [
+  "/src/smm_client/*.py",
+  "/tests/*.py",
+  "/CHANGELOG.md",
+  "/requirements.txt",
+  "/setup-venv.sh",
+  "/check-code.sh",
+  "/.flake8",
+  "/.pylintrc",
+]
+
 [tool.hatch.envs.types]
 extra-dependencies = [
   "mypy>=1.0.0",
