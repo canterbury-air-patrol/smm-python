@@ -46,7 +46,31 @@ smm = SMMConnection(
 )
 ```
 
-Username and password connections call `login()` automatically.
+### Connection lifetime
+
+Password connections sign in during construction. The client keeps the username
+and session cookies and discards the password. To sign in again on an open
+connection, supply the password explicitly with `smm.login(password=...)`.
+
+```python
+import os
+
+from smm_client import SMMConnection
+
+with SMMConnection("https://smm.example.com", token=os.environ["SMM_TOKEN"]) as smm:
+    if smm.verify_connection():
+        print(smm.get_current_token()["scope_type"])
+```
+
+`verify_connection()` checks the token grant or the authenticated mission list.
+It returns `False` for a closed connection, missing session, rejected credentials
+or a login redirect. Network and server errors still raise `SMMRequestError`.
+
+Leaving a `with` block or calling `close()` clears local cookies and authentication
+and closes the HTTP session. To end a password session on the server too, call
+`logout()` before leaving the block. It closes locally even if the server request
+fails. For token connections, both methods discard the token locally without
+revoking it. Cleanup is safe to repeat. Create a new connection after closing.
 
 ### Network timeouts and retries
 

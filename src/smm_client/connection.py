@@ -7,8 +7,10 @@ Search Management Map Connection Handlers
 
 from __future__ import annotations
 
+from http import HTTPStatus
 from math import isfinite
 from urllib.parse import urlsplit
+from weakref import finalize
 
 import requests
 from requests.adapters import HTTPAdapter
@@ -20,6 +22,7 @@ from smm_client.assets import SMMAsset, SMMAssetStatusValue, SMMAssetType
 from smm_client.missions import SMMMission, SMMMissionAssetStatusValue
 from smm_client.organizations import SMMOrganization
 from smm_client.types import (
+    SMMAuthenticationError,
     SMMCSRFTokenError,
     SMMDeleteCSRFError,
     SMMDeleteHTTPError,
@@ -80,6 +83,14 @@ class _BearerAuth(requests.auth.AuthBase):
         return request
 
 
+def _close_session(session: requests.Session) -> None:
+    """Release local credentials and pools without making a network request."""
+    session.auth = None
+    session.cookies.clear()
+    session.headers.clear()
+    session.close()
+
+
 class SMMConnection:
     # pylint: disable=R0904
     """
@@ -119,27 +130,79 @@ class SMMConnection:
 
         self.base_url = url.rstrip("/")
         self.username = username
-        self.password = password
         self.session = requests.Session()
-        for scheme in ("https://", "http://"):
-            self.session.mount(scheme, HTTPAdapter(max_retries=_GET_RETRIES))
-        if token is not None:
-            self.session.auth = _BearerAuth(token)
-        else:
-            self.login()
+        self._finalize = finalize(self, _close_session, self.session)
+        try:
+            for scheme in ("https://", "http://"):
+                self.session.mount(scheme, HTTPAdapter(max_retries=_GET_RETRIES))
+            if token is not None:
+                self.session.auth = _BearerAuth(token)
+            else:
+                self.login(password)
+        except Exception:
+            self.close()
+            raise
+
+    def _ensure_open(self) -> None:
+        if not self._finalize.alive:
+            raise SMMRequestError("Connection is closed")
+
+    def __enter__(self) -> SMMConnection:  # noqa: PYI034 - typing.Self requires Python 3.11
+        self._ensure_open()
+        return self
+
+    def __exit__(self, exc_type, exc_value, traceback) -> None:
+        self.close()
+
+    def close(self) -> None:
+        """Discard local credentials and close the HTTP session. Safe to repeat."""
+        self._finalize()
+
+    def logout(self) -> None:
+        """Log out a password session on the server and always close locally.
+
+        Bearer tokens are discarded locally without revoking the grant.
+        """
+        try:
+            if self._finalize.alive and self.username is not None and "sessionid" in self.session.cookies:
+                self.post("/accounts/logout/")
+        finally:
+            self.close()
+
+    def verify_connection(self) -> bool:
+        """Check authentication without reusing a password or following login redirects."""
+        if not self._finalize.alive:
+            return False
+        token_auth = isinstance(self.session.auth, _BearerAuth)
+        if not token_auth and "sessionid" not in self.session.cookies:
+            return False
+        path = "/tokens/current/" if token_auth else "/mission/list/"
+        response = self._request(
+            "GET",
+            path,
+            allow_redirects=False,
+            headers={"Accept": "application/json"},
+            accepted_statuses=(HTTPStatus.UNAUTHORIZED, HTTPStatus.FORBIDDEN),
+        )
+        if response.status_code != HTTPStatus.OK:
+            return False
+        data = require_object(decode_json(response, path), path, "scope_type" if token_auth else "missions")
+        return isinstance(data["scope_type"], str) if token_auth else isinstance(data["missions"], list)
 
     def _url(self, path: str) -> str:
         """Join a path to the installation URL. Internal paths use a leading slash."""
         return f"{self.base_url}/{path.lstrip('/')}"
 
     def _request(
-        self, method: str, path: str | None, *, headers: dict[str, str] | None = None, data=None
+        self, method: str, path: str | None, *, accepted_statuses: tuple[int, ...] = (), **kwargs
     ) -> requests.Response:
         """Apply the same timeout and public exception contract to every request."""
+        self._ensure_open()
         url = self._url(path) if path is not None else self.base_url
         try:
-            response = self.session.request(method, url, headers=headers, data=data, timeout=self.timeout)
-            response.raise_for_status()
+            response = self.session.request(method, url, timeout=self.timeout, **kwargs)
+            if response.status_code not in accepted_statuses:
+                response.raise_for_status()
         except requests.HTTPError as exc:
             raise _HTTP_ERRORS[method](path or "/", exc) from exc
         except requests.RequestException as exc:
@@ -150,6 +213,7 @@ class SMMConnection:
         return response
 
     def _csrf_headers(self, error: type[SMMPostCSRFError | SMMDeleteCSRFError]) -> dict[str, str]:
+        self._ensure_open()
         if isinstance(self.session.auth, _BearerAuth):
             return {}
         if "csrftoken" not in self.session.cookies:
@@ -221,20 +285,20 @@ class SMMConnection:
         headers = self._csrf_headers(SMMDeleteCSRFError)
         return self._request("DELETE", path, headers=headers)
 
-    def login(self) -> None:
-        """
-        Log in again with password credentials. Token connections need no login.
-        """
+    def login(self, password: str | None = None) -> None:
+        """Authenticate again with a supplied password. The password is never stored."""
+        self._ensure_open()
         if isinstance(self.session.auth, _BearerAuth):
+            if password is not None:
+                raise ValueError("Cannot log in with a password on a token connection")
             return
+        if password is None:
+            raise SMMAuthenticationError("Provide a password to log in again")
+        self.session.cookies.clear()
         self.get()
         if "csrftoken" not in self.session.cookies:
             raise SMMCSRFTokenError
-
-        self.post("/accounts/login/", data={"username": self.username, "password": self.password})
-
-        # Any non-2xx response is already raised by post() as SMMPostHTTPError.
-        # We verify a session cookie was established to confirm authentication succeeded.
+        self.post("/accounts/login/", data={"username": self.username, "password": password})
         if "sessionid" not in self.session.cookies:
             raise SMMLoginNoSessionError
 

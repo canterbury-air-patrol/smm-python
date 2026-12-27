@@ -39,7 +39,7 @@ def test_timeout_applies_to_login_and_all_requests(http):
     http.post(URL + "/assets/", match=match)
     http.delete(URL + "/assets/7/", match=match)
     client = SMMConnection(URL, "sam", "example", timeout=4.5)
-    with client.session:
+    with client:
         assert client.get_assets() == []
         client.post("/assets/")
         client.delete("/assets/7/")
@@ -86,7 +86,7 @@ def test_transient_get_retries_with_exponential_backoff():
     client = SMMConnection("http://smm.example.org", token="example")
     client.session.trust_env = False
     with (
-        client.session,
+        client,
         patch.object(HTTPConnectionPool, "_make_request", side_effect=replies) as send,
         patch("time.sleep") as sleep,
     ):

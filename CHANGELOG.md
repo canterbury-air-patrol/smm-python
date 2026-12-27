@@ -7,7 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- Passwords are no longer retained. To authenticate again, call
+  `login(password=...)` on an open password connection.
+
 ### Added
+- Connections support `with`, `close()`, `logout()` and `verify_connection()`.
 - Search results expose `geometry_type` and `raw_geometry` for GeoJSON points,
   lines, polygons and their multipart variants. `coords` remains a flat list of
   `SMMPoint` objects. Missing geometry types and invalid shapes now raise

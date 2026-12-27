@@ -16,7 +16,7 @@ def http():
 @pytest.fixture
 def connection():
     client = SMMConnection("https://smm.example.org/map", token="example")
-    with client.session:
+    with client:
         yield client
 
 

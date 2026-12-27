@@ -28,7 +28,7 @@ def test_asset_search_workflow():
         server.post(search_url + "finished/", match=assigned, body="Completed")
 
         client = SMMConnection(base + "/", token="example")
-        with client.session:
+        with client:
             (asset,) = client.get_assets()
             search = asset.get_next_search(-43, 172)
             assert search is not None
