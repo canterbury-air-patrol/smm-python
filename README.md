@@ -22,6 +22,8 @@ Python client library for [Search Management Map (SMM)](https://github.com/cante
 
 ## Installation
 
+Requires Python 3.10 or newer.
+
 ```console
 pip install smm-client
 ```
