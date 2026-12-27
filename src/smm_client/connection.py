@@ -7,6 +7,7 @@ Search Management Map Connection Handlers
 
 from __future__ import annotations
 
+import logging
 from http import HTTPStatus
 from math import isfinite
 from urllib.parse import urlsplit
@@ -35,6 +36,8 @@ from smm_client.types import (
     SMMTimeoutError,
     SMMUnexpectedRedirectError,
 )
+
+_LOGGER = logging.getLogger("smm_client")
 
 # Retry only transient GET responses. Keep transport errors intact and bound
 # the wait even if the server sends a very large Retry-After value.
@@ -177,13 +180,12 @@ class SMMConnection:
         if not token_auth and "sessionid" not in self.session.cookies:
             return False
         path = "/tokens/current/" if token_auth else "/mission/list/"
-        response = self._request(
-            "GET",
-            path,
-            allow_redirects=False,
-            headers={"Accept": "application/json"},
-            accepted_statuses=(HTTPStatus.UNAUTHORIZED, HTTPStatus.FORBIDDEN),
-        )
+        try:
+            response = self._request("GET", path, allow_redirects=False, headers={"Accept": "application/json"})
+        except SMMGetHTTPError as exc:
+            if exc.status_code in (HTTPStatus.UNAUTHORIZED, HTTPStatus.FORBIDDEN):
+                return False
+            raise
         if response.status_code != HTTPStatus.OK:
             return False
         data = require_object(decode_json(response, path), path, "scope_type" if token_auth else "missions")
@@ -193,16 +195,16 @@ class SMMConnection:
         """Join a path to the installation URL. Internal paths use a leading slash."""
         return f"{self.base_url}/{path.lstrip('/')}"
 
-    def _request(
-        self, method: str, path: str | None, *, accepted_statuses: tuple[int, ...] = (), **kwargs
-    ) -> requests.Response:
+    def _request(self, method: str, path: str | None, **kwargs) -> requests.Response:
         """Apply the same timeout and public exception contract to every request."""
         self._ensure_open()
         url = self._url(path) if path is not None else self.base_url
+        # Keep URLs, headers, bodies and exception text out of log records.
+        _LOGGER.debug("Sending %s request", method)
         try:
             response = self.session.request(method, url, timeout=self.timeout, **kwargs)
-            if response.status_code not in accepted_statuses:
-                response.raise_for_status()
+            _LOGGER.debug("%s response status %d", method, response.status_code)
+            response.raise_for_status()
         except requests.HTTPError as exc:
             raise _HTTP_ERRORS[method](path or "/", exc) from exc
         except requests.RequestException as exc:

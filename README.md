@@ -72,6 +72,14 @@ and closes the HTTP session. To end a password session on the server too, call
 fails. For token connections, both methods discard the token locally without
 revoking it. Cleanup is safe to repeat. Create a new connection after closing.
 
+### Sensitive data
+
+The `smm_client` logger emits only HTTP methods and status codes at DEBUG level.
+It omits URLs, headers, cookies and bodies. HTTP exceptions expose a
+`status_code` when available. For diagnostics, log the SMM exception message
+alone. Full tracebacks, chained Requests exceptions, response objects, URL
+attributes and third-party HTTP debug logs can contain sensitive data.
+
 ### Network timeouts and retries
 
 All requests, including login, use a 30-second timeout by default. Pass a
