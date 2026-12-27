@@ -10,8 +10,10 @@ from smm_client.types import (
     SMMError,
     SMMJSONDecodeError,
     SMMLoginNoSessionError,
+    SMMMalformedDataError,
     SMMMissingKeyError,
     SMMParseError,
+    SMMUnexpectedRedirectError,
 )
 
 
@@ -37,6 +39,11 @@ def test_list_resources(connection, http, method, path, key):
     with pytest.raises(SMMMissingKeyError) as error:
         fetch()
     assert isinstance(error.value, SMMError)
+    payload: object
+    for payload in ([], {key: {}}, {key: [None]}, {key: [{"id": 1}]}):
+        http.get(url, json=payload)
+        with pytest.raises(SMMMalformedDataError):
+            fetch()
 
 
 def test_create_mission_redirect(connection, http):
@@ -85,3 +92,24 @@ def test_missing_login_cookies(http):
     http.post(url + "/accounts/login/")
     with pytest.raises(SMMLoginNoSessionError):
         SMMConnection(url, "user", "example")
+
+
+@pytest.mark.parametrize(
+    "destination", ["/", "/mission/bad/details/", "/mission/-1/view/", "/login/?next=/mission/7/view/"]
+)
+def test_invalid_mission_redirect(connection, http, destination):
+    target = connection.base_url + destination
+    http.post(connection.base_url + "/mission/new/", status=302, headers={"Location": target})
+    http.get(target)
+    with pytest.raises(SMMUnexpectedRedirectError) as error:
+        connection.create_mission("Coast", "Training")
+    assert error.value.resource == "mission"
+
+
+def test_invalid_resource_objects(connection, http):
+    http.get(connection.base_url + "/tokens/current/", json=[])
+    with pytest.raises(SMMMalformedDataError):
+        connection.get_current_token()
+    http.post(connection.base_url + "/organization/", json=[])
+    with pytest.raises(SMMParseError):
+        connection.create_organization("Team")

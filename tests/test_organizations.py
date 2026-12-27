@@ -53,3 +53,8 @@ def test_invalid_organization_response(team, http, method, path, key):
     http.get(url, json={key: [{}]})
     with pytest.raises(SMMMalformedDataError):
         fetch()
+    invalid: object
+    for invalid in (None, [None], {}):
+        http.get(url, json={key: invalid})
+        with pytest.raises(SMMMalformedDataError):
+            fetch()

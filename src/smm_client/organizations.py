@@ -9,8 +9,9 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from smm_client._responses import list_field
 from smm_client.assets import SMMAsset
-from smm_client.types import SMMMalformedDataError, SMMMissingKeyError
+from smm_client.types import SMMMalformedDataError
 
 if TYPE_CHECKING:
     from smm_client.connection import SMMUser
@@ -77,9 +78,8 @@ class SMMOrganization:
         """
         Get all the members of this organization
         """
-        organization = self.connection.get_json(self.__url_component(""))
-        if "members" not in organization:
-            raise SMMMissingKeyError(self.__url_component(""), "members")
+        path = self.__url_component("")
+        rows = list_field(self.connection.get_json(path), path, "members")
         try:
             return [
                 SMMOrganizationUser(
@@ -91,9 +91,9 @@ class SMMOrganization:
                     member_json["removed"],
                     member_json["removed_by"],
                 )
-                for member_json in organization["members"]
+                for member_json in rows
             ]
-        except KeyError as exc:
+        except (KeyError, TypeError) as exc:
             raise SMMMalformedDataError("organization member", exc) from exc
 
     def add_member(self, user: SMMUser, role: str = "M") -> None:
@@ -112,9 +112,8 @@ class SMMOrganization:
         """
         Get all the assets in this organization
         """
-        data = self.connection.get_json(self.__url_component("assets/"))
-        if "assets" not in data:
-            raise SMMMissingKeyError(self.__url_component("assets/"), "assets")
+        path = self.__url_component("assets/")
+        rows = list_field(self.connection.get_json(path), path, "assets")
         try:
             return [
                 SMMOrganizationAsset(
@@ -125,9 +124,9 @@ class SMMOrganization:
                     asset_json["removed"],
                     asset_json["removed_by"],
                 )
-                for asset_json in data["assets"]
+                for asset_json in rows
             ]
-        except KeyError as exc:
+        except (KeyError, TypeError) as exc:
             raise SMMMalformedDataError("organization asset", exc) from exc
 
     def add_asset(self, asset: SMMAsset) -> None:

@@ -8,12 +8,14 @@ Search Management Map Connection Handlers
 from __future__ import annotations
 
 from math import isfinite
+from urllib.parse import urlsplit
 
 import requests
 from requests.adapters import HTTPAdapter
 from urllib3.exceptions import ReadTimeoutError
 from urllib3.util import Retry
 
+from smm_client._responses import records, require_object
 from smm_client.assets import SMMAsset, SMMAssetStatusValue, SMMAssetType
 from smm_client.missions import SMMMission, SMMMissionAssetStatusValue
 from smm_client.organizations import SMMOrganization
@@ -24,7 +26,6 @@ from smm_client.types import (
     SMMGetHTTPError,
     SMMJSONDecodeError,
     SMMLoginNoSessionError,
-    SMMMissingKeyError,
     SMMParseError,
     SMMPostCSRFError,
     SMMPostHTTPError,
@@ -32,8 +33,6 @@ from smm_client.types import (
     SMMTimeoutError,
     SMMUnexpectedRedirectError,
 )
-
-_MIN_REDIRECT_URL_PARTS = 3
 
 # Retry only transient GET responses. Keep transport errors intact and bound
 # the wait even if the server sends a very large Retry-After value.
@@ -53,10 +52,14 @@ _HTTP_ERRORS = {"GET": SMMGetHTTPError, "POST": SMMPostHTTPError, "DELETE": SMMD
 
 
 def _parse_redirect_id(resource: str, url: str) -> int:
-    url_parts = url.split("/")
-    if len(url_parts) < _MIN_REDIRECT_URL_PARTS:
+    try:
+        parts = urlsplit(url).path.rstrip("/").split("/")
+        candidate = parts[-2]
+        if candidate.isascii() and candidate.isdecimal() and (resource_id := int(candidate)) > 0:
+            return resource_id
         raise SMMUnexpectedRedirectError(resource, url)
-    return int(url_parts[-_MIN_REDIRECT_URL_PARTS])
+    except (IndexError, ValueError) as exc:
+        raise SMMUnexpectedRedirectError(resource, url) from exc
 
 
 # pylint: disable = R0903
@@ -159,7 +162,7 @@ class SMMConnection:
 
     def get_current_token(self) -> dict:
         """Retrieve the current token's scope, resource IDs, permissions and expiry."""
-        return self.get_json("/tokens/current/")
+        return require_object(self.get_json("/tokens/current/"), "token")
 
     def get(self, path=None) -> requests.Response:
         """
@@ -249,10 +252,8 @@ class SMMConnection:
         Returns:
             list[SMMAsset]: A list of SMMAsset objects.
         """
-        data = self.get_json("/assets/")
-        if "assets" not in data:
-            raise SMMMissingKeyError("/assets/", "assets")
-        assets_json = data["assets"]
+        url = "/assets/"
+        assets_json = records(self.get_json(url), url, "assets", "id", "name")
         return [SMMAsset(self, asset_json["id"], asset_json["name"]) for asset_json in assets_json]
 
     def get_missions(self, only: str = "all") -> list[SMMMission]:
@@ -265,20 +266,16 @@ class SMMConnection:
         Returns:
             list[SMMMission]: A list of SMMMission objects.
         """
-        data = self.get_json(f"/mission/list/?only={only}")
-        if "missions" not in data:
-            raise SMMMissingKeyError(f"/mission/list/?only={only}", "missions")
-        missions_json = data["missions"]
+        url = f"/mission/list/?only={only}"
+        missions_json = records(self.get_json(url), url, "missions", "id", "name")
         return [SMMMission(self, mission_json["id"], mission_json["name"]) for mission_json in missions_json]
 
     def get_asset_types(self) -> list[SMMAssetType]:
         """
         Get all asset types
         """
-        data = self.get_json("/assets/assettypes/")
-        if "asset_types" not in data:
-            raise SMMMissingKeyError("/assets/assettypes/", "asset_types")
-        asset_types_json = data["asset_types"]
+        url = "/assets/assettypes/"
+        asset_types_json = records(self.get_json(url), url, "asset_types", "id", "name")
         return [
             SMMAssetType(self, asset_type_json["id"], asset_type_json["name"]) for asset_type_json in asset_types_json
         ]
@@ -297,10 +294,8 @@ class SMMConnection:
         """
         Get all the asset status values
         """
-        data = self.get_json("/assets/status/values/")
-        if "values" not in data:
-            raise SMMMissingKeyError("/assets/status/values/", "values")
-        asset_status_values_json = data["values"]
+        url = "/assets/status/values/"
+        asset_status_values_json = records(self.get_json(url), url, "values", "id", "name", "description", "inop")
         return [
             SMMAssetStatusValue(
                 asset_status_value["id"],
@@ -338,10 +333,8 @@ class SMMConnection:
         """
         Get all the mission asset status values
         """
-        data = self.get_json("/mission/asset/status/values/")
-        if "values" not in data:
-            raise SMMMissingKeyError("/mission/asset/status/values/", "values")
-        mission_asset_status_values_json = data["values"]
+        url = "/mission/asset/status/values/"
+        mission_asset_status_values_json = records(self.get_json(url), url, "values", "id", "name", "description")
         return [
             SMMMissionAssetStatusValue(
                 asset_status_value["id"], asset_status_value["name"], asset_status_value["description"]
@@ -365,10 +358,7 @@ class SMMConnection:
         Get all Organizations
         """
         url = "/organization/" if all_orgs else "/organization/?only=mine"
-        data = self.get_json(url)
-        if "organizations" not in data:
-            raise SMMMissingKeyError(url, "organizations")
-        organizations_json = data["organizations"]
+        organizations_json = records(self.get_json(url), url, "organizations", "id", "name")
         return [
             SMMOrganization(self, organization_json["id"], organization_json["name"])
             for organization_json in organizations_json
@@ -432,7 +422,7 @@ class SMMConnection:
         try:
             org_json = res.json()
             return SMMOrganization(self, org_json["id"], org_json["name"])
-        except (ValueError, KeyError) as exc:
+        except (ValueError, KeyError, TypeError) as exc:
             raise SMMParseError("organization", exc) from exc
 
     def get_or_create_organization(self, name: str) -> SMMOrganization:
