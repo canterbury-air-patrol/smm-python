@@ -7,7 +7,10 @@ Search Management Map Connection Handlers
 
 from __future__ import annotations
 
+from math import isfinite
+
 import requests
+from urllib3.exceptions import ReadTimeoutError
 
 from smm_client.assets import SMMAsset, SMMAssetStatusValue, SMMAssetType
 from smm_client.missions import SMMMission, SMMMissionAssetStatusValue
@@ -23,10 +26,13 @@ from smm_client.types import (
     SMMParseError,
     SMMPostCSRFError,
     SMMPostHTTPError,
+    SMMRequestError,
+    SMMTimeoutError,
     SMMUnexpectedRedirectError,
 )
 
 _MIN_REDIRECT_URL_PARTS = 3
+_HTTP_ERRORS = {"GET": SMMGetHTTPError, "POST": SMMPostHTTPError, "DELETE": SMMDeleteHTTPError}
 
 
 def _parse_redirect_id(resource: str, url: str) -> int:
@@ -64,13 +70,24 @@ class SMMConnection:
     Manages the connection and authentication to a Search Management Map (SMM) server.
     """
 
+    default_timeout: float = 30.0
+
     def __init__(
-        self, url: str, username: str | None = None, password: str | None = None, *, token: str | None = None
+        self,
+        url: str,
+        username: str | None = None,
+        password: str | None = None,
+        *,
+        token: str | None = None,
+        timeout: float | None = None,
     ) -> None:
+        # pylint: disable=too-many-arguments
         """Log in with a username and password or send a bearer token on each request.
 
         Token authentication makes no initial request. Call get_current_token()
-        to check the credential and inspect its grant.
+        to check the credential and inspect its grant. The timeout in seconds
+        applies to connection establishment and read inactivity, including login.
+        Omitting it uses SMMConnection.default_timeout.
         """
         if token is None:
             if username is None or password is None:
@@ -79,6 +96,10 @@ class SMMConnection:
             raise ValueError("Cannot combine an API token with a username or password")
         elif not token or not token.isascii() or not token.isprintable() or " " in token:
             raise ValueError("Expected a nonempty API token without whitespace or control characters")
+
+        self.timeout = self.default_timeout if timeout is None else timeout
+        if isinstance(self.timeout, bool) or not isfinite(self.timeout) or self.timeout <= 0:
+            raise ValueError("Timeout must be a positive, finite number of seconds")
 
         self.base_url = url.rstrip("/")
         self.username = username
@@ -92,6 +113,23 @@ class SMMConnection:
     def _url(self, path: str) -> str:
         """Join a path to the installation URL. Internal paths use a leading slash."""
         return f"{self.base_url}/{path.lstrip('/')}"
+
+    def _request(
+        self, method: str, path: str | None, *, headers: dict[str, str] | None = None, data=None
+    ) -> requests.Response:
+        """Apply the same timeout and public exception contract to every request."""
+        url = self._url(path) if path is not None else self.base_url
+        try:
+            response = self.session.request(method, url, headers=headers, data=data, timeout=self.timeout)
+            response.raise_for_status()
+        except requests.HTTPError as exc:
+            raise _HTTP_ERRORS[method](path or "/", exc) from exc
+        except requests.RequestException as exc:
+            # Requests wraps timeouts while consuming the body in ConnectionError.
+            if isinstance(exc, requests.Timeout) or (exc.args and isinstance(exc.args[0], ReadTimeoutError)):
+                raise SMMTimeoutError(f"{method} request timed out after {self.timeout} seconds") from exc
+            raise SMMRequestError(f"{method} request failed ({type(exc).__name__})") from exc
+        return response
 
     def _csrf_headers(self, error: type[SMMPostCSRFError | SMMDeleteCSRFError]) -> dict[str, str]:
         if isinstance(self.session.auth, _BearerAuth):
@@ -114,8 +152,7 @@ class SMMConnection:
         Returns:
             requests.Response: The response from the server.
         """
-        url = self._url(path) if path else self.base_url
-        return self.session.get(url)
+        return self._request("GET", path or None)
 
     def get_json(self, path: str):
         """
@@ -130,13 +167,9 @@ class SMMConnection:
         Raises:
             SMMRequestError: If the request fails or returns non-JSON content.
         """
-        url = self._url(path)
-        response = self.session.get(url, headers={"Accept": "application/json"})
+        response = self._request("GET", path, headers={"Accept": "application/json"})
         try:
-            response.raise_for_status()
             return response.json()
-        except requests.HTTPError as exc:
-            raise SMMGetHTTPError(path, exc) from exc
         except ValueError as exc:
             raise SMMJSONDecodeError(path, exc) from exc
 
@@ -155,12 +188,7 @@ class SMMConnection:
             SMMRequestError: If the request fails or CSRF token is missing.
         """
         headers = self._csrf_headers(SMMPostCSRFError)
-        response = self.session.post(self._url(path), data=data, headers=headers)
-        try:
-            response.raise_for_status()
-        except requests.HTTPError as exc:
-            raise SMMPostHTTPError(path, exc) from exc
-        return response
+        return self._request("POST", path, headers=headers, data=data)
 
     def delete(self, path: str) -> requests.Response:
         """
@@ -176,12 +204,7 @@ class SMMConnection:
             SMMRequestError: If the request fails or CSRF token is missing.
         """
         headers = self._csrf_headers(SMMDeleteCSRFError)
-        response = self.session.delete(self._url(path), headers=headers)
-        try:
-            response.raise_for_status()
-        except requests.HTTPError as exc:
-            raise SMMDeleteHTTPError(path, exc) from exc
-        return response
+        return self._request("DELETE", path, headers=headers)
 
     def login(self) -> None:
         """

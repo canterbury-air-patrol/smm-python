@@ -65,6 +65,10 @@ class SMMRequestError(SMMError):
     """
 
 
+class SMMTimeoutError(SMMRequestError):
+    """The server connection or response exceeded the configured timeout."""
+
+
 class SMMGetHTTPError(SMMRequestError):
     """
     Exception raised when an HTTP GET request fails.

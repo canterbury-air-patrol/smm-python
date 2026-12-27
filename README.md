@@ -42,10 +42,23 @@ smm = SMMConnection(
     url="https://smm.example.com",
     username="your_username",
     password="your_password",
+    timeout=10,  # seconds
 )
 ```
 
 Username and password connections call `login()` automatically.
+
+### Network timeouts
+
+All requests, including login, use a 30-second timeout by default. Pass a
+positive, finite number of seconds as `timeout` for one connection. Set
+`SMMConnection.default_timeout = 15` before creating connections to change
+the application default. Existing connections keep their original value.
+
+The timeout applies separately to establishing the connection and waiting
+between reads. A whole operation can take longer. Catch `SMMTimeoutError`
+for timeouts or `SMMRequestError` for other request failures, including DNS
+and connection errors. The original exception is available as `__cause__`.
 
 ### API tokens
 
@@ -77,7 +90,7 @@ for supported operations.
 
 ## Error Handling
 
-All exceptions inherit from `SMMError`, so you can catch everything with a single except clause or be specific.
+Authentication and request exceptions inherit from `SMMError`. Invalid arguments can raise `ValueError`.
 
 ```
 SMMError
@@ -85,9 +98,10 @@ SMMError
 │   ├── SMMCSRFTokenError       # server did not return a CSRF cookie
 │   └── SMMLoginNoSessionError  # credentials rejected (no session cookie)
 └── SMMRequestError
-    ├── SMMGetHTTPError         # non-2xx response to a GET
-    ├── SMMPostHTTPError        # non-2xx response to a POST
-    ├── SMMDeleteHTTPError      # non-2xx response to a DELETE
+    ├── SMMTimeoutError         # connect or read timeout
+    ├── SMMGetHTTPError         # HTTP error on a GET
+    ├── SMMPostHTTPError        # HTTP error on a POST
+    ├── SMMDeleteHTTPError      # HTTP error on a DELETE
     ├── SMMPostCSRFError        # POST attempted without a CSRF token
     ├── SMMDeleteCSRFError      # DELETE attempted without a CSRF token
     ├── SMMJSONDecodeError      # response body was not valid JSON
