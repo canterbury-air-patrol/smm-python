@@ -1,4 +1,4 @@
-name: Run Hatch Format
+name: Tests and code quality
 permissions:
   contents: read
 
@@ -9,9 +9,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - name: Update apt database
-        run: |
-          sudo apt update
       - name: Setup python
         uses: actions/setup-python@v7
         with:
@@ -19,6 +16,8 @@ jobs:
       - name: Setup venv
         run:
           ./setup-venv.sh
+      - name: Run tests
+        run: venv/bin/python -m pytest --cov --cov-report=term-missing
       - name: Check Code
         run:
           ./check-code.sh
