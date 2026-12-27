@@ -1,2 +1,19 @@
-/dist/
+# Local environment and build output
 /venv/
+/dist/
+
+# Python bytecode
+__pycache__/
+*.pyc
+*.pyo
+
+# Test, lint and type-check caches
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+
+# Coverage data and reports
+.coverage
+.coverage.*
+/htmlcov/
+/coverage.xml
