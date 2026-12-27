@@ -40,7 +40,33 @@ smm = SMMConnection(
 )
 ```
 
-`SMMConnection.__init__` calls `login()` automatically. On failure it raises one of the exceptions described below.
+Username and password connections call `login()` automatically.
+
+### API tokens
+
+Create a token under **API tokens** in SMM and store its secret in the
+`SMM_TOKEN` environment variable. Pass the raw secret without a Bearer prefix.
+
+```python
+import os
+
+from smm_client import SMMConnection
+
+smm = SMMConnection("https://smm.example.com", token=os.environ["SMM_TOKEN"])
+grant = smm.get_current_token()
+print(grant["scope_type"], grant["expires"])
+```
+
+The client sends an `Authorization: Bearer` header and skips session login
+and CSRF checks. The server validates the token on the first request.
+`get_current_token()` is optional and works with write-only tokens too.
+It raises `SMMGetHTTPError` for invalid, expired or revoked credentials.
+Combining a token with a username or password raises `ValueError`.
+
+Access depends on the token's scope, permissions and owner's current roles.
+Session-only operations, including helpers that use Django admin, still
+require password login. See the [SMM endpoint reference](https://github.com/canterbury-air-patrol/search-management-map/blob/main/docs/token-endpoints.md)
+for supported operations.
 
 ---
 

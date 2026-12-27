@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Bearer authentication via `SMMConnection(url, token=...)` and token inspection via `get_current_token()`.
 - Custom exception hierarchy rooted at `SMMError` for structured error handling.
   Specific types: `SMMAuthenticationError`, `SMMCSRFTokenError`, `SMMLoginNoSessionError`,
   `SMMRequestError`, `SMMGetHTTPError`, `SMMPostHTTPError`, `SMMDeleteHTTPError`,
