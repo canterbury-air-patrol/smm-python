@@ -176,6 +176,12 @@ if command:
 
 ## Missions
 
+Closing a mission requires `POST /mission/{id}/close/`. Removing an asset
+requires `DELETE /mission/{id}/assets/{asset_id}/`. Upgrade older SMM servers
+before using these methods. Both return `None` on success and raise
+`SMMPostHTTPError` or `SMMDeleteHTTPError`, respectively, on HTTP failure
+or a redirect to login.
+
 ### Listing and creating missions
 
 ```python
