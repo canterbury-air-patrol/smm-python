@@ -8,31 +8,68 @@ Search Management Map - Search
 from __future__ import annotations
 
 from http import HTTPStatus
+from math import isfinite
 from typing import TYPE_CHECKING
 
 from smm_client._responses import decode_json, list_field, require_object
 from smm_client.types import SMMMalformedDataError, SMMPoint
 
 if TYPE_CHECKING:
+    from collections.abc import Iterator
+
     from smm_client.assets import SMMAsset
     from smm_client.connection import SMMConnection
 
 
+_PART_TYPES = {
+    "MultiPoint": "Point",
+    "LineString": "Point",
+    "MultiLineString": "LineString",
+    "Polygon": "LinearRing",
+    "LinearRing": "Point",
+    "MultiPolygon": "Polygon",
+}
+_GEOMETRY_TYPES = {"Point", *_PART_TYPES} - {"LinearRing"}
+_MIN_POSITION_LENGTH = 2
+_MIN_LINE_LENGTH = 2
+_MIN_RING_LENGTH = 4
+
+
+def _points(kind: str, coordinates: object) -> Iterator[SMMPoint]:
+    """Visit positions in GeoJSON order, descending only as far as the declared type permits."""
+    if not isinstance(coordinates, list) or not coordinates:
+        raise ValueError("Expected a nonempty coordinate array")
+    if kind == "Point":
+        if len(coordinates) < _MIN_POSITION_LENGTH or not all(
+            isinstance(n, (float, int)) and not isinstance(n, bool) and isfinite(n) for n in coordinates
+        ):
+            raise ValueError("Expected a position with numeric longitude and latitude")
+        yield SMMPoint(coordinates[1], coordinates[0])
+        return
+
+    if kind == "LineString" and len(coordinates) < _MIN_LINE_LENGTH:
+        raise ValueError("A line needs at least two positions")
+    if kind == "LinearRing" and (len(coordinates) < _MIN_RING_LENGTH or coordinates[0] != coordinates[-1]):
+        raise ValueError("A polygon ring needs at least four positions and must be closed")
+    for part in coordinates:
+        yield from _points(_PART_TYPES[kind], part)
+
+
 class SMMSearchData:
     # pylint: disable=R0903
-    """
-    Data for a specific search
-    """
+    """Search feature with flat SMMPoint coordinates and the original GeoJSON geometry."""
 
     def __init__(self, geojson):
         feature = require_object(geojson, "search", "id", "properties", "geometry")
         self.id = feature["id"]
         self.properties = require_object(feature["properties"], "search properties")
-        geometry = require_object(feature["geometry"], "search geometry", "coordinates")
-        coordinates = list_field(geometry, "search geometry", "coordinates")
+        self.raw_geometry = require_object(feature["geometry"], "search geometry", "type", "coordinates")
+        self.geometry_type: str = self.raw_geometry["type"]
+        if not isinstance(self.geometry_type, str) or self.geometry_type not in _GEOMETRY_TYPES:
+            raise SMMMalformedDataError("search geometry", ValueError("Unsupported GeoJSON geometry type"))
         try:
-            self.coords = [SMMPoint(p[1], p[0]) for p in coordinates]
-        except (KeyError, IndexError, TypeError, ValueError) as exc:
+            self.coords = list(_points(self.geometry_type, self.raw_geometry["coordinates"]))
+        except (ValueError, OverflowError) as exc:
             raise SMMMalformedDataError("search coordinates", exc) from exc
 
 

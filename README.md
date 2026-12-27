@@ -363,7 +363,7 @@ if search:
     # Begin the search; returns SMMSearchData with coords and properties
     data = search.begin(asset)
     if data:
-        print(data.coords)  # list of SMMPoint
+        print(data.geometry_type, data.coords)
 
     # Mark complete
     search.finished(asset)
@@ -383,6 +383,36 @@ if line:
 if polygon:
     polygon.create_creepingline_search(sweep_width=50, asset_type=asset_type)
 ```
+
+### Search geometry
+
+Both `search.get_data()` and `search.begin(asset)` return `SMMSearchData`
+when a feature is available. Its `geometry_type` is the GeoJSON type.
+Its `coords` is always a flat list of `SMMPoint` objects in source order.
+GeoJSON positions use longitude first. Access latitude and longitude on
+each point as `point.lat` and `point.lng`.
+
+| Geometry type | Contents of `coords` |
+| --- | --- |
+| `Point` | One point |
+| `MultiPoint`, `LineString` | All positions in order |
+| `MultiLineString` | Each line in turn |
+| `Polygon` | The exterior ring followed by any holes, including closing points |
+| `MultiPolygon` | The rings of each polygon in turn |
+
+Use `raw_geometry` to keep lines, rings and polygons separate or read altitude.
+Drawing a single path through the flat list can join unrelated parts.
+
+```python
+data = search.get_data()
+if data and data.geometry_type == "Polygon":
+    exterior, *holes = data.raw_geometry["coordinates"]
+    print(len(holes), "holes")
+```
+
+Missing or unsupported types (including `GeometryCollection`), empty or
+incorrectly nested coordinates, invalid positions and unclosed rings raise
+`SMMMalformedDataError`. An empty feature list still returns `None`.
 
 ---
 
