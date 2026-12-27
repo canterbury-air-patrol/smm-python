@@ -40,9 +40,12 @@ path = "src/smm_client/__about__.py"
 [tool.hatch.envs.types]
 extra-dependencies = [
   "mypy>=1.0.0",
+  "types-requests",
+  "pytest",
+  "responses",
 ]
 [tool.hatch.envs.types.scripts]
-check = "mypy --install-types --non-interactive {args:src/smm_client tests}"
+check = "mypy --check-untyped-defs {args:src/smm_client tests}"
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]
