@@ -14,6 +14,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `login(password=...)` on an open password connection.
 
 ### Added
+- The `smm_client` logger reports successful password logins and mission creation
+  at INFO and request or response failures at ERROR. Applications control the
+  log level and output through Python logging.
 - Connections support `with`, `close()`, `logout()` and `verify_connection()`.
 - Search results expose `geometry_type` and `raw_geometry` for GeoJSON points,
   lines, polygons and their multipart variants. `coords` remains a flat list of

@@ -11,6 +11,7 @@ from http import HTTPStatus
 from math import isfinite
 from typing import TYPE_CHECKING
 
+from smm_client._logging import LOGGER
 from smm_client._responses import decode_json, list_field, require_object
 from smm_client.types import SMMMalformedDataError, SMMPoint
 
@@ -66,10 +67,12 @@ class SMMSearchData:
         self.raw_geometry = require_object(feature["geometry"], "search geometry", "type", "coordinates")
         self.geometry_type: str = self.raw_geometry["type"]
         if not isinstance(self.geometry_type, str) or self.geometry_type not in _GEOMETRY_TYPES:
+            LOGGER.error("Unsupported search geometry")
             raise SMMMalformedDataError("search geometry", ValueError("Unsupported GeoJSON geometry type"))
         try:
             self.coords = list(_points(self.geometry_type, self.raw_geometry["coordinates"]))
         except (ValueError, OverflowError) as exc:
+            LOGGER.error("Invalid search coordinates")
             raise SMMMalformedDataError("search coordinates", exc) from exc
 
 

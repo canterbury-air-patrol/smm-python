@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from smm_client._logging import LOGGER
 from smm_client._responses import list_field
 from smm_client.assets import SMMAsset
 from smm_client.types import SMMMalformedDataError
@@ -94,6 +95,7 @@ class SMMOrganization:
                 for member_json in rows
             ]
         except (KeyError, TypeError) as exc:
+            LOGGER.error("Invalid organization member response")
             raise SMMMalformedDataError("organization member", exc) from exc
 
     def add_member(self, user: SMMUser, role: str = "M") -> None:
@@ -127,6 +129,7 @@ class SMMOrganization:
                 for asset_json in rows
             ]
         except (KeyError, TypeError) as exc:
+            LOGGER.error("Invalid organization asset response")
             raise SMMMalformedDataError("organization asset", exc) from exc
 
     def add_asset(self, asset: SMMAsset) -> None:

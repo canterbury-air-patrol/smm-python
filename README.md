@@ -12,6 +12,7 @@ Python client library for [Search Management Map (SMM)](https://github.com/cante
 
 - [Installation](#installation)
 - [Quick Start](#quick-start)
+- [Logging](#logging)
 - [Error Handling](#error-handling)
 - [Assets](#assets)
 - [Missions](#missions)
@@ -72,14 +73,6 @@ and closes the HTTP session. To end a password session on the server too, call
 fails. For token connections, both methods discard the token locally without
 revoking it. Cleanup is safe to repeat. Create a new connection after closing.
 
-### Sensitive data
-
-The `smm_client` logger emits only HTTP methods and status codes at DEBUG level.
-It omits URLs, headers, cookies and bodies. HTTP exceptions expose a
-`status_code` when available. For diagnostics, log the SMM exception message
-alone. Full tracebacks, chained Requests exceptions, response objects, URL
-attributes and third-party HTTP debug logs can contain sensitive data.
-
 ### Network timeouts and retries
 
 All requests, including login, use a 30-second timeout by default. Pass a
@@ -125,6 +118,35 @@ Access depends on the token's scope, permissions and owner's current roles.
 Session-only operations, including helpers that use Django admin, still
 require password login. See the [SMM endpoint reference](https://github.com/canterbury-air-patrol/search-management-map/blob/main/docs/token-endpoints.md)
 for supported operations.
+
+---
+
+## Logging
+
+The client uses Python's `smm_client` logger. It installs a `NullHandler`
+and leaves output and filtering to your application. If your application
+already configures logging, skip `basicConfig()`.
+
+```python
+import logging
+
+logging.basicConfig()
+client_log = logging.getLogger("smm_client")
+client_log.setLevel(logging.INFO)
+```
+
+| Level | Events |
+| --- | --- |
+| `DEBUG` | HTTP method before sending and status code on response |
+| `INFO` | Successful password login and mission creation |
+| `ERROR` | HTTP and transport failures, missing authentication cookies, invalid responses and parsing errors |
+
+Set `client_log.disabled = True` to silence only this client. Set it back to
+`False` to resume logging. The client omits URLs, headers, cookies, bodies,
+mission details and exception text from its records. HTTP exceptions expose
+a `status_code` when available. Full tracebacks, chained Requests exceptions,
+response objects, URL attributes and third-party HTTP debug logs can contain
+sensitive data.
 
 ---
 

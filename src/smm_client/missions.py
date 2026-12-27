@@ -12,6 +12,7 @@ from urllib.parse import urlsplit
 
 import requests
 
+from smm_client._logging import LOGGER
 from smm_client._responses import list_field, records, require_object
 from smm_client.geometry import SMMLine, SMMPoi, SMMPolygon, _parse_features_pk
 from smm_client.organizations import SMMOrganization
@@ -230,6 +231,7 @@ class SMMMission:
         path = self.__url_component(f"assets/{asset.id}/")
         response = self.connection.delete(path)
         if response.history or not requests.codes["ok"] <= response.status_code < requests.codes["multiple_choices"]:
+            LOGGER.error("Unexpected asset removal response")
             raise SMMDeleteHTTPError(path, requests.HTTPError("Expected a direct 2xx response", response=response))
 
     def set_asset_command(self, asset: SMMAsset, command: str, reason: str, point: SMMPoint | None = None) -> None:
@@ -263,11 +265,13 @@ class SMMMission:
         path = self.__url_component("close/")
         response = self.connection.post(path)
         if not requests.codes["ok"] <= response.status_code < requests.codes["multiple_choices"]:
+            LOGGER.error("Unexpected mission closure response")
             raise SMMPostHTTPError(
                 path, requests.HTTPError(f"Unexpected status {response.status_code}", response=response)
             )
         # The server redirects to mission details on success, or to login for an expired session.
         if response.history and not urlsplit(response.url).path.endswith(self.__url_component("details/")):
+            LOGGER.error("Unexpected mission closure response")
             raise SMMPostHTTPError(path, requests.HTTPError("Unexpected redirect", response=response))
 
     def assets(self, include: str = "active") -> list[str]:

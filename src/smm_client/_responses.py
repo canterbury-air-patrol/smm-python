@@ -2,6 +2,7 @@
 
 from requests import Response
 
+from smm_client._logging import LOGGER
 from smm_client.types import SMMJSONDecodeError, SMMMalformedDataError, SMMMissingKeyError
 
 
@@ -10,15 +11,18 @@ def decode_json(response: Response, path: str):
     try:
         return response.json()
     except ValueError as exc:
+        LOGGER.error("Invalid JSON response")
         raise SMMJSONDecodeError(path, exc) from exc
 
 
 def require_object(value: object, resource: str, *fields: str) -> dict:
     """Require an object with the fields needed to construct a resource."""
     if not isinstance(value, dict):
+        LOGGER.error("Expected an object in the response")
         raise SMMMalformedDataError(resource, TypeError("expected an object"))
     for field in fields:
         if field not in value:
+            LOGGER.error("Missing field in response record")
             raise SMMMalformedDataError(resource, KeyError(field))
     return value
 
@@ -27,9 +31,11 @@ def list_field(data: object, path: str, key: str) -> list:
     """Distinguish an absent collection from one with an invalid shape."""
     obj = require_object(data, path)
     if key not in obj:
+        LOGGER.error("Missing response collection")
         raise SMMMissingKeyError(path, key)
     items = obj[key]
     if not isinstance(items, list):
+        LOGGER.error("Expected a list in the response")
         raise SMMMalformedDataError(path, TypeError(f"expected a list for {key}"))
     return items
 
