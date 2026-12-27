@@ -1,5 +1,6 @@
 # smm-client
 
+[![Build Status](https://github.com/canterbury-air-patrol/smm-python/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/canterbury-air-patrol/smm-python/actions/workflows/test.yml)
 [![PyPI - Version](https://img.shields.io/pypi/v/smm-client.svg)](https://pypi.org/project/smm-client)
 [![PyPI - Python Version](https://img.shields.io/pypi/pyversions/smm-client.svg)](https://pypi.org/project/smm-client)
 
@@ -16,6 +17,7 @@ Python client library for [Search Management Map (SMM)](https://github.com/cante
 - [Missions](#missions)
 - [Organizations](#organizations)
 - [Searches](#searches)
+- [Running tests](#running-tests)
 - [License](#license)
 
 ---
@@ -334,16 +336,21 @@ if polygon:
 
 ## Running tests
 
-With the project virtual environment set up, run the same test command as CI.
+To test the local source and run the quality checks in an existing project virtual environment, use the following commands.
 
 ```bash
 venv/bin/python -m pip install -r requirements.txt
 venv/bin/python -m pytest --cov --cov-report=term-missing
+./check-code.sh
+venv/bin/hatch run types:check
 ```
 
 The suite mocks SMM HTTP requests, so it needs no server or credentials.
-Pull requests must reach 85% combined statement and branch coverage of
-`smm_client` before the workflow runs `./check-code.sh`.
+On pull requests and pushes to `main`, CI builds and installs the package on
+Python 3.10 through 3.14. Each version runs the suite against the installed
+wheel and must reach 85% combined statement and branch coverage of `smm_client`.
+Formatting, linting and mypy then run on Python 3.12.
+
 For a focused run without the coverage threshold, use
 `venv/bin/python -m pytest tests/test_assets.py`.
 
