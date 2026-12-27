@@ -12,9 +12,10 @@ from urllib.parse import urlsplit
 
 import requests
 
+from smm_client._responses import list_field, records, require_object
 from smm_client.geometry import SMMLine, SMMPoi, SMMPolygon, _parse_features_pk
 from smm_client.organizations import SMMOrganization
-from smm_client.types import SMMDeleteHTTPError, SMMMissingKeyError, SMMPostHTTPError
+from smm_client.types import SMMDeleteHTTPError, SMMPostHTTPError
 
 if TYPE_CHECKING:
     from smm_client.assets import SMMAsset
@@ -210,17 +211,11 @@ class SMMMission:
         Get all the current organizations in this mission
         """
         data = self.get_json("organizations/")
-        if "organizations" not in data:
-            raise SMMMissingKeyError("organizations/", "organizations")
-        return [
-            SMMMissionOrganization(
-                self,
-                SMMOrganization(
-                    self.connection, organization["organization"]["id"], organization["organization"]["name"]
-                ),
-            )
-            for organization in data["organizations"]
-        ]
+        result = []
+        for row in records(data, "organizations/", "organizations", "organization"):
+            org = require_object(row["organization"], "mission organization", "id", "name")
+            result.append(SMMMissionOrganization(self, SMMOrganization(self.connection, org["id"], org["name"])))
+        return result
 
     def add_asset(self, asset: SMMAsset) -> None:
         """
@@ -283,9 +278,7 @@ class SMMMission:
         """
         include_removed = str(include == "removed")
         data = self.connection.get_json(self.__url_component(f"assets/?include_removed={include_removed}"))
-        if "assets" not in data:
-            raise SMMMissingKeyError("assets/", "assets")
-        return data["assets"]
+        return list_field(data, "assets/", "assets")
 
     def add_waypoint(self, point: SMMPoint, label: str) -> SMMPoi | None:
         """
@@ -333,24 +326,19 @@ class SMMMission:
         """
         Get the current mission for the asset
         """
-        data = asset.get_mission_data()
-        try:
-            return SMMMission(asset.connection, data["mission_id"], data["mission_name"])
-        except KeyError:
+        data = require_object(asset.get_mission_data(), "asset mission")
+        if "mission_id" not in data and "mission_name" not in data:
             return None
+        require_object(data, "asset mission", "mission_id", "mission_name")
+        return cls(asset.connection, data["mission_id"], data["mission_name"])
 
     def get_external_references(self) -> list[SMMMissionExternalReference]:
         """
         Get all external references for this mission
         """
-        extref_json = self.get_json("externalreferences/")
-        return [
-            SMMMissionExternalReference(
-                self,
-                extref,
-            )
-            for extref in extref_json["external_references"]
-        ]
+        path = "externalreferences/"
+        rows = records(self.get_json(path), path, "external_references", "id", "name", "code", "url", "notes")
+        return [SMMMissionExternalReference(self, row) for row in rows]
 
     def add_external_reference(self, name: str, code: str | None, url: str | None, notes: str | None):
         """

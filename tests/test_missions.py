@@ -9,7 +9,7 @@ from smm_client.connection import SMMConnection, SMMUser
 from smm_client.geometry import SMMLine, SMMPoi, SMMPolygon
 from smm_client.missions import SMMMission, SMMMissionAssetStatusValue
 from smm_client.organizations import SMMOrganization
-from smm_client.types import SMMDeleteHTTPError, SMMMissingKeyError, SMMPoint, SMMPostHTTPError
+from smm_client.types import SMMDeleteHTTPError, SMMMalformedDataError, SMMMissingKeyError, SMMPoint, SMMPostHTTPError
 
 
 @pytest.fixture
@@ -159,3 +159,40 @@ def test_session_mission_updates_send_csrf_token(http):
         mission.close()
         for call in http.calls[-2:]:
             assert call.request.headers["X-CSRFToken"] == "initial"
+
+
+def test_external_reference_collection(mission):
+    mission.connection.get_json.return_value = {"external_references": []}
+    assert mission.get_external_references() == []
+    mission.connection.get_json.return_value = {}
+    with pytest.raises(SMMMissingKeyError) as error:
+        mission.get_external_references()
+    assert error.value.key == "external_references"
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [None, [], {"external_references": {}}, {"external_references": [None]}, {"external_references": [{"id": 4}]}],
+)
+def test_malformed_external_references(mission, payload):
+    mission.connection.get_json.return_value = payload
+    with pytest.raises(SMMMalformedDataError):
+        mission.get_external_references()
+
+
+def test_malformed_mission_collections(mission):
+    mission.connection.get_json.return_value = {"organizations": [{"organization": None}]}
+    with pytest.raises(SMMMalformedDataError):
+        mission.get_organizations()
+    mission.connection.get_json.return_value = {"assets": "invalid"}
+    with pytest.raises(SMMMalformedDataError):
+        mission.assets()
+
+
+def test_partial_mission_context(asset, http):
+    url = asset.connection.base_url + "/assets/7/mission/"
+    http.get(url, json={"last_command": {}})
+    assert SMMMission.get_mission_for_asset(asset) is None
+    http.get(url, json={"mission_id": 4})
+    with pytest.raises(SMMMalformedDataError):
+        SMMMission.get_mission_for_asset(asset)
