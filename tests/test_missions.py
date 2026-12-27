@@ -4,11 +4,12 @@ from unittest.mock import create_autospec
 
 import pytest
 
+from smm_client.assets import SMMAsset
 from smm_client.connection import SMMConnection, SMMUser
 from smm_client.geometry import SMMLine, SMMPoi, SMMPolygon
 from smm_client.missions import SMMMission, SMMMissionAssetStatusValue
 from smm_client.organizations import SMMOrganization
-from smm_client.types import SMMMissingKeyError, SMMPoint
+from smm_client.types import SMMDeleteHTTPError, SMMMissingKeyError, SMMPoint, SMMPostHTTPError
 
 
 @pytest.fixture
@@ -102,3 +103,59 @@ def test_create_geometry(mission):
     post.assert_called_with("/mission/4/data/userpolygons/create/", fields)
     assert isinstance(polygon, SMMPolygon)
     assert polygon.geo_id == line.geo_id == 12
+
+
+def test_close_follows_mission_details_redirect(connection, http):
+    mission = SMMMission(connection, 4, "Coast")
+    url = connection.base_url + "/mission/4/"
+    http.post(url + "close/", status=302, headers={"Location": url + "details/"})
+    http.get(url + "details/")
+    mission.close()
+    assert len(http.calls) == 2
+
+
+def test_remove_asset_deletes_only_the_mission_assignment(connection, asset, http):
+    mission = SMMMission(connection, 4, "Coast")
+    http.delete(connection.base_url + "/mission/4/assets/7/", status=200)
+    mission.remove_asset(asset)
+    assert len(http.calls) == 1
+
+
+@pytest.mark.parametrize("status", [304, 403, 500])
+def test_mission_mutation_errors(connection, asset, http, status):
+    mission = SMMMission(connection, 4, "Coast")
+    url = connection.base_url + "/mission/4/"
+    http.post(url + "close/", status=status)
+    http.delete(url + "assets/7/", status=status)
+    with pytest.raises(SMMPostHTTPError):
+        mission.close()
+    with pytest.raises(SMMDeleteHTTPError):
+        mission.remove_asset(asset)
+
+
+def test_login_redirect_is_not_a_successful_mission_update(connection, asset, http):
+    mission = SMMMission(connection, 4, "Coast")
+    url = connection.base_url + "/mission/4/"
+    login = connection.base_url + "/accounts/login/"
+    http.post(url + "close/", status=302, headers={"Location": login})
+    http.delete(url + "assets/7/", status=302, headers={"Location": login})
+    http.get(login)
+    with pytest.raises(SMMPostHTTPError):
+        mission.close()
+    with pytest.raises(SMMDeleteHTTPError):
+        mission.remove_asset(asset)
+
+
+def test_session_mission_updates_send_csrf_token(http):
+    url = "https://smm.example.org/map"
+    http.get(url, headers={"Set-Cookie": "csrftoken=initial; Path=/"})
+    http.post(url + "/accounts/login/", headers={"Set-Cookie": "sessionid=sample; Path=/"})
+    connection = SMMConnection(url, "sam", "example")
+    with connection.session:
+        mission = SMMMission(connection, 4, "Coast")
+        http.delete(url + "/mission/4/assets/7/", status=204)
+        http.post(url + "/mission/4/close/", status=204)
+        mission.remove_asset(SMMAsset(connection, 7, "Rescue"))
+        mission.close()
+        for call in http.calls[-2:]:
+            assert call.request.headers["X-CSRFToken"] == "initial"

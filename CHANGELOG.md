@@ -18,6 +18,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `SMMConnection` and `SMMPoint` exported from the top-level `smm_client` package
 
 ### Fixed
+- `SMMMission.close()` now uses POST and `SMMMission.remove_asset()` uses DELETE.
+  Both report HTTP errors and unexpected login redirects. Deploy the corresponding
+  SMM server changes (`eef7203` and `4a7aa56`) before upgrading the client.
 - Incorrect URL for trackline search creation
 - Empty asset command data no longer raises an exception
 
