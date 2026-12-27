@@ -8,6 +8,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Search results expose `geometry_type` and `raw_geometry` for GeoJSON points,
+  lines, polygons and their multipart variants. `coords` remains a flat list of
+  `SMMPoint` objects. Missing geometry types and invalid shapes now raise
+  `SMMMalformedDataError`.
 - GET requests retry up to three times with exponential backoff on HTTP 502, 503 and 504.
 - Requests default to a 30-second connect and read timeout. Configure it with
   `SMMConnection(..., timeout=10)` or `SMMConnection.default_timeout`.
