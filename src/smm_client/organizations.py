@@ -15,17 +15,22 @@ from smm_client.assets import SMMAsset
 from smm_client.types import SMMMalformedDataError
 
 if TYPE_CHECKING:
-    from smm_client.connection import SMMUser
+    from smm_client.connection import SMMConnection, SMMUser
 
 
 class SMMOrganizationUser:
     # pylint: disable=R0903
-    """
-    Search Management Map - User in an Organization
-    """
+    """A user membership with role and assignment history."""
 
     def __init__(
-        self, organization: SMMOrganization, username: str, role: str, added, added_by, removed, removed_by
+        self,
+        organization: SMMOrganization,
+        username: str,
+        role: str,
+        added: str,
+        added_by: str,
+        removed: str | None,
+        removed_by: str | None,
     ) -> None:
         # pylint: disable=R0913, R0917
         self.organization = organization
@@ -42,11 +47,17 @@ class SMMOrganizationUser:
 
 class SMMOrganizationAsset:
     # pylint: disable=R0903
-    """
-    Search Management Map - Asset in an Organization
-    """
+    """An asset assignment with its organization and assignment history."""
 
-    def __init__(self, organization: SMMOrganization, asset: SMMAsset, added, added_by, removed, removed_by) -> None:
+    def __init__(
+        self,
+        organization: SMMOrganization,
+        asset: SMMAsset,
+        added: str,
+        added_by: str,
+        removed: str | None,
+        removed_by: str | None,
+    ) -> None:
         # pylint: disable=R0913, R0917
         self.organization = organization
         self.asset = asset
@@ -60,11 +71,9 @@ class SMMOrganizationAsset:
 
 
 class SMMOrganization:
-    """
-    Search Management Map - Organization
-    """
+    """An organization with member and asset assignments."""
 
-    def __init__(self, connection, org_id: int, name: str) -> None:
+    def __init__(self, connection: SMMConnection, org_id: int, name: str) -> None:
         self.connection = connection
         self.id = org_id
         self.name = name
@@ -76,9 +85,7 @@ class SMMOrganization:
         return f"/organization/{self.id}/{page}"
 
     def get_members(self) -> list[SMMOrganizationUser]:
-        """
-        Get all the members of this organization
-        """
+        """Return user memberships with roles and assignment history."""
         path = self.__url_component("")
         rows = list_field(self.connection.get_json(path), path, "members")
         try:
@@ -99,21 +106,15 @@ class SMMOrganization:
             raise SMMMalformedDataError("organization member", exc) from exc
 
     def add_member(self, user: SMMUser, role: str = "M") -> None:
-        """
-        Add a new member (or update an existing members role)
-        """
+        """Add a user with the given role, defaulting to ordinary membership."""
         self.connection.post(self.__url_component(f"user/{user.username}/"), data={"role": role})
 
     def remove_member(self, user: SMMUser) -> None:
-        """
-        Remove a member from this organization
-        """
+        """Remove a member from this organization."""
         self.connection.delete(self.__url_component(f"user/{user.username}/"))
 
     def get_assets(self) -> list[SMMOrganizationAsset]:
-        """
-        Get all the assets in this organization
-        """
+        """Return asset assignments and their assignment history."""
         path = self.__url_component("assets/")
         rows = list_field(self.connection.get_json(path), path, "assets")
         try:
@@ -133,13 +134,9 @@ class SMMOrganization:
             raise SMMMalformedDataError("organization asset", exc) from exc
 
     def add_asset(self, asset: SMMAsset) -> None:
-        """
-        Add an asset to this organization
-        """
+        """Add an asset to this organization."""
         self.connection.post(self.__url_component(f"assets/{asset.id}/"))
 
     def remove_asset(self, asset: SMMAsset) -> None:
-        """
-        Remove an asset from this organization
-        """
+        """Remove an asset from this organization."""
         self.connection.delete(self.__url_component(f"assets/{asset.id}/"))

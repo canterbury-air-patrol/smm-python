@@ -32,9 +32,7 @@ def _parse_features_pk(result: requests.Response, context: str) -> int | None:
 
 # pylint: disable=R0903
 class SMMGeometry:
-    """
-    Search Management Map - Parent class for user geometry
-    """
+    """A mission geometry identified by its server-assigned feature ID."""
 
     def __init__(self, mission: SMMMission, geo_id: int) -> None:
         self.connection = mission.connection
@@ -43,14 +41,10 @@ class SMMGeometry:
 
 
 class SMMPoi(SMMGeometry):
-    """
-    Search Management Map - Point of Interest
-    """
+    """A mission waypoint used to create sector and expanding box searches."""
 
     def create_sector_search(self, sweep_width: int, asset_type: SMMAssetType) -> int | None:
-        """
-        Create a sector search starting at this POI
-        """
+        """Create a sector search starting at this point and return its ID or None."""
         result = self.connection.post(
             "/search/sector/create/",
             data={"poi_id": self.geo_id, "asset_type_id": asset_type.id, "sweep_width": sweep_width},
@@ -60,9 +54,7 @@ class SMMPoi(SMMGeometry):
     def create_expanding_box_search(
         self, sweep_width: int, asset_type: SMMAssetType, iterations: int, first_bearing: int = 0
     ) -> int | None:
-        """
-        Create an expanding box search starting at this POI
-        """
+        """Create an expanding box search starting at this point and return its ID or None."""
         result = self.connection.post(
             "/search/expandingbox/create/",
             data={
@@ -77,14 +69,10 @@ class SMMPoi(SMMGeometry):
 
 
 class SMMLine(SMMGeometry):
-    """
-    Search Management Map - Line
-    """
+    """A mission line used to plan shoreline, trackline and creeping line searches."""
 
     def create_shoreline_search(self, sweep_width: int, asset_type: SMMAssetType) -> int | None:
-        """
-        Create a shoreline search along this line
-        """
+        """Create a shoreline search along this line and return its ID or None."""
         result = self.connection.post(
             "/search/shoreline/create/",
             data={"poi_id": self.geo_id, "asset_type_id": asset_type.id, "sweep_width": sweep_width},
@@ -92,9 +80,7 @@ class SMMLine(SMMGeometry):
         return _parse_features_pk(result, "shoreline search")
 
     def create_trackline_search(self, sweep_width: int, asset_type: SMMAssetType) -> int | None:
-        """
-        Create a trackline search along this line
-        """
+        """Create a trackline search along this line and return its ID or None."""
         result = self.connection.post(
             "/search/trackline/create/",
             data={"poi_id": self.geo_id, "asset_type_id": asset_type.id, "sweep_width": sweep_width},
@@ -102,9 +88,7 @@ class SMMLine(SMMGeometry):
         return _parse_features_pk(result, "trackline search")
 
     def create_creepingline_search(self, sweep_width: int, asset_type: SMMAssetType, width: int) -> int | None:
-        """
-        Create a creeping line ahead search along this line
-        """
+        """Create a creeping line ahead search along this line and return its ID or None."""
         result = self.connection.post(
             "/search/creepingline/create/track/",
             data={"poi_id": self.geo_id, "asset_type_id": asset_type.id, "sweep_width": sweep_width, "width": width},
@@ -113,14 +97,10 @@ class SMMLine(SMMGeometry):
 
 
 class SMMPolygon(SMMGeometry):
-    """
-    Search Management Map -- Polygon
-    """
+    """A mission boundary used to plan a creeping line search."""
 
     def create_creepingline_search(self, sweep_width: int, asset_type: SMMAssetType) -> int | None:
-        """
-        Create a creeping line ahead search inside this polygon
-        """
+        """Create a creeping line ahead search inside this polygon and return its ID or None."""
         result = self.connection.post(
             "/search/creepingline/create/polygon/",
             data={"poi_id": self.geo_id, "asset_type_id": asset_type.id, "sweep_width": sweep_width},

@@ -8,6 +8,7 @@ Search Management Map - Assets
 from __future__ import annotations
 
 from http import HTTPStatus
+from typing import TYPE_CHECKING
 from urllib.parse import urlsplit
 
 from smm_client._logging import LOGGER
@@ -15,12 +16,13 @@ from smm_client._responses import decode_json, positive_id, require_object
 from smm_client.search import SMMSearch
 from smm_client.types import SMMMalformedDataError, SMMPoint
 
+if TYPE_CHECKING:
+    from smm_client.connection import SMMConnection
+
 
 class SMMAssetStatusValue:
     # pylint: disable=R0903
-    """
-    Search Management Map - Asset Status Value
-    """
+    """A selectable asset status and whether it marks an asset inoperative."""
 
     def __init__(self, value_id: int, name: str, description: str, *, inop: bool) -> None:
         self.id = value_id
@@ -34,9 +36,7 @@ class SMMAssetStatusValue:
 
 class SMMAssetStatus:
     # pylint: disable=R0903
-    """
-    Search Management Map - Asset Status
-    """
+    """The current status, effective time and notes for an asset."""
 
     def __init__(self, asset: SMMAsset, data: dict) -> None:
         self.asset = asset
@@ -55,9 +55,7 @@ class SMMAssetStatus:
 
 class SMMAssetCommand:
     # pylint: disable=R0903, R0902
-    """
-    Search Management Map - Asset Command
-    """
+    """An issued command with its optional position and recorded response."""
 
     def __init__(self, asset: SMMAsset, data: dict) -> None:
         self.asset = asset
@@ -82,11 +80,9 @@ class SMMAssetCommand:
 
 class SMMAsset:
     # pylint: disable=R0903
-    """
-    Search Management Map - Asset
-    """
+    """An asset that can report telemetry, receive commands and perform searches."""
 
-    def __init__(self, connection, asset_id: int, name: str) -> None:
+    def __init__(self, connection: SMMConnection, asset_id: int, name: str) -> None:
         self.connection = connection
         self.id = asset_id
         self.name = name
@@ -95,8 +91,7 @@ class SMMAsset:
         return f"/assets/{self.id}/{page}"
 
     def get_status(self) -> SMMAssetStatus | None:
-        """
-        Retrieves the current status of this asset from the SMM server.
+        """Retrieve the current status of this asset from the SMM server.
 
         Returns:
             SMMAssetStatus: The current status object, or None if no status is found.
@@ -105,8 +100,7 @@ class SMMAsset:
         return SMMAssetStatus(self, data) if data else None
 
     def set_status(self, status: str, notes: str) -> None:
-        """
-        Updates the status of this asset on the SMM server.
+        """Update the status of this asset on the SMM server.
 
         Args:
             status (str): The status value ID to set.
@@ -121,8 +115,7 @@ class SMMAsset:
         )
 
     def get_command(self) -> SMMAssetCommand | None:
-        """
-        Retrieves the command currently assigned to this asset.
+        """Retrieve the command currently assigned to this asset.
 
         Returns:
             SMMAssetCommand: The active command, or None if no command is assigned.
@@ -137,8 +130,7 @@ class SMMAsset:
         self, lat: float, lon: float, fix: int, alt: int | None, heading: int | None
     ) -> SMMAssetCommand | None:
         # pylint: disable=R0913,R0917
-        """
-        Updates the geographical position and telemetry of this asset.
+        """Update the geographical position and telemetry of this asset.
 
         Args:
             lat (float): Latitude in decimal degrees.
@@ -161,10 +153,7 @@ class SMMAsset:
         return None if command == {} else SMMAssetCommand(self, command)
 
     def get_next_search(self, lat: float, lon: float) -> SMMSearch | None:
-        """
-        Get the nearest search for this asset
-        Note: queued searches will be run in order before unqueued searches are looked for by distance
-        """
+        """Return the next assigned, queued or nearby search, or None for an empty result."""
         path = "/search/find/closest/"
         response = self.connection.post(path, data={"asset_id": self.id, "latitude": lat, "longitude": lon})
         if response.status_code == HTTPStatus.NO_CONTENT:
@@ -187,15 +176,11 @@ class SMMAsset:
         raise SMMMalformedDataError("next search", ValueError("Invalid search URL"))
 
     def get_asset_data(self) -> dict[str, object]:
-        """
-        Get the current data for this asset
-        """
+        """Return the asset record as a dictionary."""
         return require_object(self.connection.get_json(self.__url_component("")), "asset")
 
     def get_mission_data(self) -> dict[str, object]:
-        """
-        Get the mission/search context for this asset
-        """
+        """Return the asset's command, mission and search context as a dictionary."""
         return require_object(self.connection.get_json(self.__url_component("mission/")), "asset mission")
 
     def __str__(self) -> str:
@@ -204,11 +189,9 @@ class SMMAsset:
 
 class SMMAssetType:
     # pylint: disable=R0903
-    """
-    Search Management Map - Asset Type
-    """
+    """An asset category used to match searches to available resources."""
 
-    def __init__(self, connection, type_id: int, name: str) -> None:
+    def __init__(self, connection: SMMConnection, type_id: int, name: str) -> None:
         self.connection = connection
         self.id = type_id
         self.name = name

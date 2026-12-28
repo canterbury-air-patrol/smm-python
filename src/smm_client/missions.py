@@ -26,9 +26,7 @@ if TYPE_CHECKING:
 
 class SMMMissionAssetStatusValue:
     # pylint: disable=R0903
-    """
-    Search Management Map - Mission Asset Status Value
-    """
+    """A selectable status for an asset assigned to a mission."""
 
     def __init__(self, value_id: int, name: str, description: str) -> None:
         self.id = value_id
@@ -37,33 +35,25 @@ class SMMMissionAssetStatusValue:
 
 
 class SMMMissionOrganization:
-    """
-    Search Management Map - Organization membership of a Mission
-    """
+    """An organization membership and its permissions within one mission."""
 
     def __init__(self, mission: SMMMission, organization: SMMOrganization) -> None:
         self.mission = mission
         self.organization = organization
 
     def set_can_add_organizations(self, *, value: bool) -> bool:
-        """
-        Set whether this organization can add organizations or not
-        """
+        """Set whether the organization can invite organizations and return whether the update succeeded."""
         response = self.mission.post(f"organizations/{self.organization.id}/", {"add_organization": value})
         return succeeded(response)
 
     def set_can_add_users(self, *, value: bool) -> bool:
-        """
-        Set whether this organization can add members or not
-        """
+        """Set whether the organization can add users and return whether the update succeeded."""
         response = self.mission.post(f"organizations/{self.organization.id}/", {"add_user": value})
         return succeeded(response)
 
 
 class SMMMissionMember:
-    """
-    Search Management Map - User membership of a Mission
-    """
+    """A user membership and its permissions within one mission."""
 
     def __init__(self, mission: SMMMission, user: SMMUser) -> None:
         self.mission = mission
@@ -87,11 +77,9 @@ class SMMMissionMember:
 
 
 class SMMMissionExternalReference:
-    """
-    Search Management Map - External Reference for Mission
-    """
+    """An editable link between a mission and an external record."""
 
-    def __init__(self, mission: SMMMission, data):
+    def __init__(self, mission: SMMMission, data: dict) -> None:
         self.mission = mission
         self.id = data["id"]
         self.name = data["name"]
@@ -100,15 +88,11 @@ class SMMMissionExternalReference:
         self.notes = data["notes"]
 
     def delete(self) -> None:
-        """
-        Remove this reference
-        """
+        """Remove the reference from the mission."""
         self.mission.delete(f"externalreferences/{self.id}/")
 
     def update(self, name: str, code: str | None, url: str | None, notes: str | None) -> None:
-        """
-        Update this reference
-        """
+        """Replace the reference details on the server without refreshing this object."""
         self.mission.post(
             f"externalreferences/{self.id}/",
             {
@@ -121,9 +105,7 @@ class SMMMissionExternalReference:
 
 
 class SMMMission:
-    """
-    Represents a specific Search and Rescue mission in SMM.
-    """
+    """A mission and its members, assets, reference records and search geometry."""
 
     def __init__(self, connection: SMMConnection, mission_id: int, name: str) -> None:
         """
@@ -145,8 +127,7 @@ class SMMMission:
         return f"/mission/{self.id}/{page}"
 
     def post(self, page: str, data: object) -> requests.Response:
-        """
-        Performs a POST request to a mission-specific endpoint.
+        """Perform a POST request to a mission-specific endpoint.
 
         Args:
             page (str): The endpoint path relative to the mission URL.
@@ -155,8 +136,7 @@ class SMMMission:
         return self.connection.post(self.__url_component(page), data)
 
     def get_json(self, page: str) -> object:
-        """
-        Performs a GET request to a mission-specific endpoint and returns JSON.
+        """Fetch and decode JSON from a mission-specific endpoint.
 
         Args:
             page (str): The endpoint path relative to the mission URL.
@@ -167,8 +147,7 @@ class SMMMission:
         return self.connection.get_json(self.__url_component(page))
 
     def delete(self, page: str) -> None:
-        """
-        Performs a DELETE request to a mission-specific endpoint.
+        """Perform a DELETE request to a mission-specific endpoint.
 
         Args:
             page (str): The endpoint path relative to the mission URL.
@@ -176,8 +155,7 @@ class SMMMission:
         self.connection.delete(self.__url_component(page))
 
     def add_member(self, user: SMMUser) -> SMMMissionMember:
-        """
-        Adds a user as a member of this mission.
+        """Add a user as a member of this mission.
 
         Args:
             user (SMMUser): The user to add.
@@ -189,8 +167,7 @@ class SMMMission:
         return SMMMissionMember(self, user)
 
     def add_organization(self, organization: SMMOrganization) -> SMMMissionOrganization:
-        """
-        Adds an organization to this mission.
+        """Add an organization to this mission.
 
         Args:
             organization (SMMOrganization): The organization to add.
@@ -202,9 +179,7 @@ class SMMMission:
         return SMMMissionOrganization(self, organization)
 
     def get_organizations(self) -> list[SMMMissionOrganization]:
-        """
-        Get all the current organizations in this mission
-        """
+        """Return organization memberships for this mission."""
         data = self.get_json("organizations/")
         result = []
         for row in records(data, "organizations/", "organizations", "organization"):
@@ -213,15 +188,11 @@ class SMMMission:
         return result
 
     def add_asset(self, asset: SMMAsset) -> None:
-        """
-        Add an asset to this mission
-        """
+        """Assign an existing asset to this mission."""
         self.post("assets/", data={"asset": asset.id})
 
     def remove_asset(self, asset: SMMAsset) -> None:
-        """
-        Remove an asset from this mission
-        """
+        """End the assignment without deleting the asset."""
         path = self.__url_component(f"assets/{asset.id}/")
         response = self.connection.delete(path)
         if response.history or not requests.codes["ok"] <= response.status_code < requests.codes["multiple_choices"]:
@@ -229,9 +200,7 @@ class SMMMission:
             raise SMMDeleteHTTPError(path, requests.HTTPError("Expected a direct 2xx response", response=response))
 
     def set_asset_command(self, asset: SMMAsset, command: str, reason: str, point: SMMPoint | None = None) -> None:
-        """
-        Set the command for a specific asset
-        """
+        """Set the command for a specific asset."""
         data = {
             "asset": asset.id,
             "command": command,
@@ -243,9 +212,7 @@ class SMMMission:
         self.post("assets/command/set/", data)
 
     def set_asset_status(self, asset: SMMAsset, status: SMMMissionAssetStatusValue, notes: str) -> None:
-        """
-        Set the status of a specific asset in the mission
-        """
+        """Set the status of a specific asset in the mission."""
         data = {
             "value_id": status.id,
             "notes": notes,
@@ -253,9 +220,7 @@ class SMMMission:
         self.post(f"assets/{asset.id}/status/", data)
 
     def close(self) -> None:
-        """
-        Close this mission
-        """
+        """Close the mission and release its assigned assets."""
         path = self.__url_component("close/")
         response = self.connection.post(path)
         if not requests.codes["ok"] <= response.status_code < requests.codes["multiple_choices"]:
@@ -278,9 +243,7 @@ class SMMMission:
         return records(data, "assets/", "assets", "id", "name")
 
     def add_waypoint(self, point: SMMPoint, label: str) -> SMMPoi | None:
-        """
-        Add a way point to this mission
-        """
+        """Create a waypoint and return it, or None for a no-content response."""
         results = self.post("data/pois/create/", {"lat": point.lat, "lon": point.lng, "label": label})
         pk = _parse_features_pk(results, "mission waypoint")
         return SMMPoi(self, pk) if pk is not None else None
@@ -301,18 +264,14 @@ class SMMMission:
         return data
 
     def add_line(self, points: list[SMMPoint], label: str) -> SMMLine | None:
-        """
-        Add a line to this mission
-        """
+        """Create a line in point order and return it, or None for a no-content response."""
         data = self._populate_points(points, label)
         results = self.post("data/userlines/create/", data)
         pk = _parse_features_pk(results, "mission line")
         return SMMLine(self, pk) if pk is not None else None
 
     def add_polygon(self, points: list[SMMPoint], label: str) -> SMMPolygon | None:
-        """
-        Add a polygon to this mission
-        """
+        """Create a polygon and return it, or None for a no-content response."""
         data = self._populate_points(points, label)
         results = self.post("data/userpolygons/create/", data)
         pk = _parse_features_pk(results, "mission polygon")
@@ -320,9 +279,7 @@ class SMMMission:
 
     @classmethod
     def get_mission_for_asset(cls, asset: SMMAsset) -> SMMMission | None:
-        """
-        Get the current mission for the asset
-        """
+        """Return the asset's current mission or None when it is unassigned."""
         data = require_object(asset.get_mission_data(), "asset mission")
         if "mission_id" not in data and "mission_name" not in data:
             return None
@@ -330,17 +287,13 @@ class SMMMission:
         return cls(asset.connection, data["mission_id"], data["mission_name"])
 
     def get_external_references(self) -> list[SMMMissionExternalReference]:
-        """
-        Get all external references for this mission
-        """
+        """Return the current external references for this mission."""
         path = "externalreferences/"
         rows = records(self.get_json(path), path, "external_references", "id", "name", "code", "url", "notes")
         return [SMMMissionExternalReference(self, row) for row in rows]
 
     def add_external_reference(self, name: str, code: str | None, url: str | None, notes: str | None) -> None:
-        """
-        Add an external reference to this mission
-        """
+        """Link the mission to an external record with optional code, URL and notes."""
         self.post(
             "externalreferences/",
             {
