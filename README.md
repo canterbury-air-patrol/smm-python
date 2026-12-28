@@ -166,7 +166,9 @@ sensitive data.
 ## Public API
 
 The 1.0 compatibility target covers the public client classes and their method
-signatures. Import `SMMConnection` and `SMMPoint` from `smm_client`. Resource
+signatures. The [signature baseline](tests/public_api.txt) is checked by pytest.
+Review changes to this file for compatibility before accepting them.
+Import `SMMConnection` and `SMMPoint` from `smm_client`. Resource
 classes live in `assets`, `missions`, `organizations`, `geometry` and `search`.
 Exceptions live in `smm_client.types`. Names beginning with an underscore are
 internal. The current package remains a pre-1.0 release.

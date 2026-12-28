@@ -42,6 +42,7 @@ path = "src/smm_client/__about__.py"
 include = [
   "/src/smm_client/*.py",
   "/tests/*.py",
+  "/tests/public_api.txt",
   "/CHANGELOG.md",
   "/requirements.txt",
   "/setup-venv.sh",

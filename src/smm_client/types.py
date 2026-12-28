@@ -14,57 +14,43 @@ MAX_LONGITUDE = 180.0
 
 
 class LatitudeError(ValueError):
-    """
-    Class for errors with latitudes
-    """
+    """The latitude is outside the inclusive range of -90 to 90 degrees."""
 
     def __init__(self) -> None:
         super().__init__(f"Latitude out of range ({MIN_LATITUDE}, {MAX_LATITUDE} degrees)")
 
 
 class LongitudeError(ValueError):
-    """
-    Class for errors with longitude
-    """
+    """The longitude is outside the inclusive range of -180 to 180 degrees."""
 
     def __init__(self) -> None:
         super().__init__(f"Longitude out of range ({MIN_LONGITUDE}, {MAX_LONGITUDE} degrees)")
 
 
 class SMMError(Exception):
-    """
-    Base class for exceptions in this module.
-    """
+    """Base class for SMM authentication and request failures."""
 
 
 class SMMAuthenticationError(SMMError):
-    """
-    Exception raised for authentication errors.
-    """
+    """Exception raised for authentication errors."""
 
 
 class SMMCSRFTokenError(SMMAuthenticationError):
-    """
-    Exception raised when a CSRF token cannot be obtained from the server.
-    """
+    """Raised when a CSRF token cannot be obtained from the server."""
 
     def __init__(self) -> None:
         super().__init__("Failed to obtain CSRF token from server")
 
 
 class SMMLoginNoSessionError(SMMAuthenticationError):
-    """
-    Exception raised when login succeeds HTTP-wise but no session ID is received.
-    """
+    """The login response did not establish a session."""
 
     def __init__(self) -> None:
         super().__init__("Login failed: No session ID received")
 
 
 class SMMRequestError(SMMError):
-    """
-    Exception raised for errors during a request to the SMM server.
-    """
+    """Exception raised for errors during a request to the SMM server."""
 
 
 class SMMTimeoutError(SMMRequestError):
@@ -84,17 +70,13 @@ class _SMMHTTPError(SMMRequestError):
 
 
 class SMMGetHTTPError(_SMMHTTPError):
-    """
-    Exception raised when an HTTP GET request fails.
-    """
+    """Raised when an HTTP GET request fails."""
 
     method = "GET"
 
 
 class SMMJSONDecodeError(SMMRequestError):
-    """
-    Exception raised when a JSON response cannot be decoded.
-    """
+    """Raised when a JSON response cannot be decoded."""
 
     def __init__(self, path: str, exc: Exception) -> None:
         del path, exc  # Neither the URL nor the decoder message belongs in diagnostics.
@@ -102,18 +84,14 @@ class SMMJSONDecodeError(SMMRequestError):
 
 
 class SMMPostCSRFError(SMMRequestError):
-    """
-    Exception raised when a POST request cannot be made due to a missing CSRF token.
-    """
+    """Raised when a POST request cannot be made due to a missing CSRF token."""
 
     def __init__(self) -> None:
         super().__init__("Cannot perform POST request: Missing CSRF token. Are you logged in?")
 
 
 class SMMPostHTTPError(_SMMHTTPError):
-    """
-    Exception raised when an HTTP POST request fails.
-    """
+    """Raised when an HTTP POST request fails."""
 
     method = "POST"
 
@@ -132,26 +110,20 @@ class SMMPatchCSRFError(SMMRequestError):
 
 
 class SMMDeleteCSRFError(SMMRequestError):
-    """
-    Exception raised when a DELETE request cannot be made due to a missing CSRF token.
-    """
+    """Raised when a DELETE request cannot be made due to a missing CSRF token."""
 
     def __init__(self) -> None:
         super().__init__("Cannot perform DELETE request: Missing CSRF token. Are you logged in?")
 
 
 class SMMDeleteHTTPError(_SMMHTTPError):
-    """
-    Exception raised when an HTTP DELETE request fails.
-    """
+    """Raised when an HTTP DELETE request fails."""
 
     method = "DELETE"
 
 
 class SMMMissingKeyError(SMMRequestError):
-    """
-    Exception raised when an expected key is missing from a JSON response.
-    """
+    """Raised when an expected key is missing from a JSON response."""
 
     def __init__(self, path: str, key: str) -> None:
         super().__init__(f"Unexpected response format: missing {key!r} key")
@@ -160,9 +132,7 @@ class SMMMissingKeyError(SMMRequestError):
 
 
 class SMMUnexpectedRedirectError(SMMRequestError):
-    """
-    Exception raised when a resource creation returns an unexpected redirect URL.
-    """
+    """Raised when a resource creation returns an unexpected redirect URL."""
 
     def __init__(self, resource: str, url: str) -> None:
         super().__init__(f"Unexpected redirect URL after creating {resource}")
@@ -171,9 +141,7 @@ class SMMUnexpectedRedirectError(SMMRequestError):
 
 
 class SMMParseError(SMMRequestError):
-    """
-    Exception raised when a server response cannot be parsed.
-    """
+    """A creation response could not be parsed."""
 
     def __init__(self, resource: str, exc: Exception) -> None:
         super().__init__(f"Failed to parse {resource} creation response ({type(exc).__name__})")
@@ -181,9 +149,7 @@ class SMMParseError(SMMRequestError):
 
 
 class SMMMalformedDataError(SMMRequestError):
-    """
-    Exception raised when data received from the server is malformed.
-    """
+    """Raised when data received from the server is malformed."""
 
     def __init__(self, resource: str, exc: Exception) -> None:
         label = "response" if "/" in resource or "?" in resource else resource
@@ -193,9 +159,7 @@ class SMMMalformedDataError(SMMRequestError):
 
 class SMMPoint:
     # pylint: disable=R0903
-    """
-    Latitude/Longitude combination
-    """
+    """A latitude and longitude in degrees, validated on creation and assignment."""
 
     _lat: float
     _lng: float

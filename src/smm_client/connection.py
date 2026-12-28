@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from http import HTTPStatus
 from math import isfinite
+from typing import TYPE_CHECKING
 from urllib.parse import urlsplit
 from weakref import finalize
 
@@ -38,6 +39,10 @@ from smm_client.types import (
     SMMTimeoutError,
     SMMUnexpectedRedirectError,
 )
+
+if TYPE_CHECKING:
+    from types import TracebackType
+
 
 # Retry only transient GET responses. Keep transport errors intact and bound
 # the wait even if the server sends a very large Retry-After value.
@@ -74,9 +79,7 @@ def _parse_redirect_id(resource: str, url: str) -> int:
 
 # pylint: disable = R0903
 class SMMUser:
-    """
-    User in Search Management Map
-    """
+    """An SMM user identified by account ID and username."""
 
     def __init__(self, user_id: int, username: str) -> None:
         self.id = user_id
@@ -104,9 +107,7 @@ def _close_session(session: requests.Session) -> None:
 
 class SMMConnection:
     # pylint: disable=R0904
-    """
-    Manages the connection and authentication to a Search Management Map (SMM) server.
-    """
+    """An authenticated client for one SMM installation."""
 
     default_timeout: float = 30.0
 
@@ -162,7 +163,9 @@ class SMMConnection:
         self._ensure_open()
         return self
 
-    def __exit__(self, exc_type, exc_value, traceback) -> None:
+    def __exit__(
+        self, exc_type: type[BaseException] | None, exc_value: BaseException | None, traceback: TracebackType | None
+    ) -> None:
         self.close()
 
     def close(self) -> None:
@@ -239,9 +242,8 @@ class SMMConnection:
         """Retrieve the current token's scope, resource IDs, permissions and expiry."""
         return require_object(self.get_json("/tokens/current/"), "token")
 
-    def get(self, path=None) -> requests.Response:
-        """
-        Performs a GET request to the specified path.
+    def get(self, path: str | None = None) -> requests.Response:
+        """Perform a GET request to the specified path.
 
         Args:
             path (str, optional): The path to request, relative to the base URL.
@@ -252,8 +254,7 @@ class SMMConnection:
         return self._request("GET", path or None)
 
     def get_json(self, path: str) -> object:
-        """
-        Performs a GET request and returns the parsed JSON response.
+        """Perform a GET request and return the parsed JSON response.
 
         Args:
             path (str): The path to request, relative to the base URL.
@@ -267,9 +268,8 @@ class SMMConnection:
         response = self._request("GET", path, headers={"Accept": "application/json"})
         return decode_json(response, path)
 
-    def post(self, path: str, data=None) -> requests.Response:
-        """
-        Performs a POST request to the specified path.
+    def post(self, path: str, data: object = None) -> requests.Response:
+        """Perform a POST request to the specified path.
 
         Args:
             path (str): The path to request, relative to the base URL.
@@ -290,8 +290,7 @@ class SMMConnection:
         return self._request("PATCH", path, headers=headers, json=data)
 
     def delete(self, path: str) -> requests.Response:
-        """
-        Performs a DELETE request to the specified path.
+        """Perform a DELETE request to the specified path.
 
         Args:
             path (str): The path to request, relative to the base URL.
@@ -326,8 +325,7 @@ class SMMConnection:
         LOGGER.info("Login successful")
 
     def get_assets(self) -> list[SMMAsset]:
-        """
-        Retrieves all assets associated with the authenticated user.
+        """Retrieve all assets associated with the authenticated user.
 
         Returns:
             list[SMMAsset]: A list of SMMAsset objects.
@@ -337,8 +335,7 @@ class SMMConnection:
         return [SMMAsset(self, asset_json["id"], asset_json["name"]) for asset_json in assets_json]
 
     def get_missions(self, only: str = "all") -> list[SMMMission]:
-        """
-        Retrieves missions the authenticated user is a member of.
+        """Retrieve missions the authenticated user is a member of.
 
         Args:
             only (str): Filter for missions (e.g., 'all', 'active'). Defaults to 'all'.
@@ -351,9 +348,7 @@ class SMMConnection:
         return [SMMMission(self, mission_json["id"], mission_json["name"]) for mission_json in missions_json]
 
     def get_asset_types(self) -> list[SMMAssetType]:
-        """
-        Get all asset types
-        """
+        """Return the available asset types."""
         url = "/assets/assettypes/"
         asset_types_json = records(self.get_json(url), url, "asset_types", "id", "name")
         return [
@@ -385,9 +380,7 @@ class SMMConnection:
         return SMMAssetStatusValue(row["id"], row["name"], row["description"], inop=row["inop"])
 
     def get_asset_status_values(self) -> list[SMMAssetStatusValue]:
-        """
-        Get all the asset status values
-        """
+        """Return the available global asset statuses."""
         url = "/assets/status/values/"
         asset_status_values_json = records(self.get_json(url), url, "values", "id", "name", "description", "inop")
         return [
@@ -401,10 +394,7 @@ class SMMConnection:
         ]
 
     def get_or_create_asset_status_value(self, name: str, description: str, *, inop: bool) -> SMMAssetStatusValue:
-        """
-        Get the asset status value that matches this name
-        Otherwise create it
-        """
+        """Find a status by name or create one without changing any existing status."""
         status_values = self.get_asset_status_values()
         for sv in status_values:
             if sv.name == name:
@@ -423,9 +413,7 @@ class SMMConnection:
         return SMMMissionAssetStatusValue(row["id"], row["name"], row["description"])
 
     def get_mission_asset_status_values(self) -> list[SMMMissionAssetStatusValue]:
-        """
-        Get all the mission asset status values
-        """
+        """Return the available mission assignment statuses."""
         url = "/mission/asset/status/values/"
         mission_asset_status_values_json = records(self.get_json(url), url, "values", "id", "name", "description")
         return [
@@ -436,20 +424,15 @@ class SMMConnection:
         ]
 
     def get_or_create_mission_asset_status_value(self, name: str, description: str) -> SMMMissionAssetStatusValue:
-        """
-        Get the mission asset status value that matches this name
-        Otherwise create it
-        """
+        """Find a mission status by name or create one with the supplied description."""
         status_values = self.get_mission_asset_status_values()
         for sv in status_values:
             if sv.name == name:
                 return sv
         return self.create_mission_asset_status_value(name, description)
 
-    def get_organizations(self, *, all_orgs=False) -> list[SMMOrganization]:
-        """
-        Get all Organizations
-        """
+    def get_organizations(self, *, all_orgs: bool = False) -> list[SMMOrganization]:
+        """Return your organizations or all visible organizations when all_orgs is true."""
         url = "/organization/" if all_orgs else "/organization/?only=mine"
         organizations_json = records(self.get_json(url), url, "organizations", "id", "name")
         return [
@@ -470,10 +453,7 @@ class SMMConnection:
         return SMMAssetType(self, row["id"], row["name"])
 
     def get_or_create_asset_type(self, asset_type: str, description: str) -> SMMAssetType:
-        """
-        Get the asset type that matches this asset type
-        Otherwise create it
-        """
+        """Return the first type with this name or create it with the supplied description."""
         asset_types = self.get_asset_types()
         for at in asset_types:
             if at.name == asset_type:
@@ -488,9 +468,7 @@ class SMMConnection:
         return SMMAsset(self, row["id"], row["name"])
 
     def create_mission(self, name: str, description: str) -> SMMMission | None:
-        """
-        Create a new mission
-        """
+        """Create a mission and return it when the server supplies an identifier."""
         res = self.post("/mission/new/", {"mission_name": name, "mission_description": description})
         if not HTTPStatus.OK <= res.status_code < HTTPStatus.MULTIPLE_CHOICES:
             LOGGER.error("Unexpected mission creation status %d", res.status_code)
@@ -516,10 +494,7 @@ class SMMConnection:
         return SMMOrganization(self, row["id"], row["name"])
 
     def get_or_create_organization(self, name: str) -> SMMOrganization:
-        """
-        Get the organization that matches name
-        Will be created if it doesn't already exist
-        """
+        """Find a matching organization among your memberships or create one."""
         organizations = self.get_organizations()
         for org in organizations:
             if org.name == name:

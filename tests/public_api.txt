@@ -1,0 +1,151 @@
+Exports: SMMConnection, SMMPoint
+smm_client.assets.SMMAsset
+smm_client.assets.SMMAsset.__init__(self, connection: SMMConnection, asset_id: int, name: str) -> None
+smm_client.assets.SMMAsset.get_asset_data(self) -> dict[str, object]
+smm_client.assets.SMMAsset.get_command(self) -> SMMAssetCommand | None
+smm_client.assets.SMMAsset.get_mission_data(self) -> dict[str, object]
+smm_client.assets.SMMAsset.get_next_search(self, lat: float, lon: float) -> SMMSearch | None
+smm_client.assets.SMMAsset.get_status(self) -> SMMAssetStatus | None
+smm_client.assets.SMMAsset.set_position(self, lat: float, lon: float, fix: int, alt: int | None, heading: int | None) -> SMMAssetCommand | None
+smm_client.assets.SMMAsset.set_status(self, status: str, notes: str) -> None
+smm_client.assets.SMMAssetCommand
+smm_client.assets.SMMAssetCommand.__init__(self, asset: SMMAsset, data: dict) -> None
+smm_client.assets.SMMAssetStatus
+smm_client.assets.SMMAssetStatus.__init__(self, asset: SMMAsset, data: dict) -> None
+smm_client.assets.SMMAssetStatusValue
+smm_client.assets.SMMAssetStatusValue.__init__(self, value_id: int, name: str, description: str, *, inop: bool) -> None
+smm_client.assets.SMMAssetType
+smm_client.assets.SMMAssetType.__init__(self, connection: SMMConnection, type_id: int, name: str) -> None
+smm_client.connection.SMMConnection
+smm_client.connection.SMMConnection.__enter__(self) -> SMMConnection
+smm_client.connection.SMMConnection.__exit__(self, exc_type: type[BaseException] | None, exc_value: BaseException | None, traceback: TracebackType | None) -> None
+smm_client.connection.SMMConnection.__init__(self, url: str, username: str | None=None, password: str | None=None, *, token: str | None=None, timeout: float | None=None) -> None
+smm_client.connection.SMMConnection.close(self) -> None
+smm_client.connection.SMMConnection.create_asset(self, user: SMMUser, asset: str, asset_type: SMMAssetType) -> SMMAsset
+smm_client.connection.SMMConnection.create_asset_status_value(self, name: str, description: str, *, inop: bool) -> SMMAssetStatusValue
+smm_client.connection.SMMConnection.create_asset_type(self, asset_type: str, description: str) -> SMMAssetType
+smm_client.connection.SMMConnection.create_mission(self, name: str, description: str) -> SMMMission | None
+smm_client.connection.SMMConnection.create_mission_asset_status_value(self, name: str, description: str) -> SMMMissionAssetStatusValue
+smm_client.connection.SMMConnection.create_organization(self, name: str) -> SMMOrganization
+smm_client.connection.SMMConnection.create_user(self, username: str, password: str) -> SMMUser
+smm_client.connection.SMMConnection.delete(self, path: str) -> requests.Response
+smm_client.connection.SMMConnection.get(self, path: str | None=None) -> requests.Response
+smm_client.connection.SMMConnection.get_asset_status_values(self) -> list[SMMAssetStatusValue]
+smm_client.connection.SMMConnection.get_asset_types(self) -> list[SMMAssetType]
+smm_client.connection.SMMConnection.get_assets(self) -> list[SMMAsset]
+smm_client.connection.SMMConnection.get_current_token(self) -> dict[str, object]
+smm_client.connection.SMMConnection.get_json(self, path: str) -> object
+smm_client.connection.SMMConnection.get_mission_asset_status_values(self) -> list[SMMMissionAssetStatusValue]
+smm_client.connection.SMMConnection.get_missions(self, only: str='all') -> list[SMMMission]
+smm_client.connection.SMMConnection.get_or_create_asset_status_value(self, name: str, description: str, *, inop: bool) -> SMMAssetStatusValue
+smm_client.connection.SMMConnection.get_or_create_asset_type(self, asset_type: str, description: str) -> SMMAssetType
+smm_client.connection.SMMConnection.get_or_create_mission_asset_status_value(self, name: str, description: str) -> SMMMissionAssetStatusValue
+smm_client.connection.SMMConnection.get_or_create_organization(self, name: str) -> SMMOrganization
+smm_client.connection.SMMConnection.get_organizations(self, *, all_orgs: bool=False) -> list[SMMOrganization]
+smm_client.connection.SMMConnection.login(self, password: str | None=None) -> None
+smm_client.connection.SMMConnection.logout(self) -> None
+smm_client.connection.SMMConnection.patch(self, path: str, data: dict) -> requests.Response
+smm_client.connection.SMMConnection.post(self, path: str, data: object=None) -> requests.Response
+smm_client.connection.SMMConnection.verify_connection(self) -> bool
+smm_client.connection.SMMUser
+smm_client.connection.SMMUser.__init__(self, user_id: int, username: str) -> None
+smm_client.geometry.SMMGeometry
+smm_client.geometry.SMMGeometry.__init__(self, mission: SMMMission, geo_id: int) -> None
+smm_client.geometry.SMMLine
+smm_client.geometry.SMMLine.create_creepingline_search(self, sweep_width: int, asset_type: SMMAssetType, width: int) -> int | None
+smm_client.geometry.SMMLine.create_shoreline_search(self, sweep_width: int, asset_type: SMMAssetType) -> int | None
+smm_client.geometry.SMMLine.create_trackline_search(self, sweep_width: int, asset_type: SMMAssetType) -> int | None
+smm_client.geometry.SMMPoi
+smm_client.geometry.SMMPoi.create_expanding_box_search(self, sweep_width: int, asset_type: SMMAssetType, iterations: int, first_bearing: int=0) -> int | None
+smm_client.geometry.SMMPoi.create_sector_search(self, sweep_width: int, asset_type: SMMAssetType) -> int | None
+smm_client.geometry.SMMPolygon
+smm_client.geometry.SMMPolygon.create_creepingline_search(self, sweep_width: int, asset_type: SMMAssetType) -> int | None
+smm_client.missions.SMMMission
+smm_client.missions.SMMMission.__init__(self, connection: SMMConnection, mission_id: int, name: str) -> None
+smm_client.missions.SMMMission.add_asset(self, asset: SMMAsset) -> None
+smm_client.missions.SMMMission.add_external_reference(self, name: str, code: str | None, url: str | None, notes: str | None) -> None
+smm_client.missions.SMMMission.add_line(self, points: list[SMMPoint], label: str) -> SMMLine | None
+smm_client.missions.SMMMission.add_member(self, user: SMMUser) -> SMMMissionMember
+smm_client.missions.SMMMission.add_organization(self, organization: SMMOrganization) -> SMMMissionOrganization
+smm_client.missions.SMMMission.add_polygon(self, points: list[SMMPoint], label: str) -> SMMPolygon | None
+smm_client.missions.SMMMission.add_waypoint(self, point: SMMPoint, label: str) -> SMMPoi | None
+smm_client.missions.SMMMission.assets(self, include: str='active') -> list[dict[str, object]]
+smm_client.missions.SMMMission.close(self) -> None
+smm_client.missions.SMMMission.delete(self, page: str) -> None
+smm_client.missions.SMMMission.get_external_references(self) -> list[SMMMissionExternalReference]
+smm_client.missions.SMMMission.get_json(self, page: str) -> object
+smm_client.missions.SMMMission.get_mission_for_asset(cls, asset: SMMAsset) -> SMMMission | None @classmethod
+smm_client.missions.SMMMission.get_organizations(self) -> list[SMMMissionOrganization]
+smm_client.missions.SMMMission.post(self, page: str, data: object) -> requests.Response
+smm_client.missions.SMMMission.remove_asset(self, asset: SMMAsset) -> None
+smm_client.missions.SMMMission.set_asset_command(self, asset: SMMAsset, command: str, reason: str, point: SMMPoint | None=None) -> None
+smm_client.missions.SMMMission.set_asset_status(self, asset: SMMAsset, status: SMMMissionAssetStatusValue, notes: str) -> None
+smm_client.missions.SMMMissionAssetStatusValue
+smm_client.missions.SMMMissionAssetStatusValue.__init__(self, value_id: int, name: str, description: str) -> None
+smm_client.missions.SMMMissionExternalReference
+smm_client.missions.SMMMissionExternalReference.__init__(self, mission: SMMMission, data: dict) -> None
+smm_client.missions.SMMMissionExternalReference.delete(self) -> None
+smm_client.missions.SMMMissionExternalReference.update(self, name: str, code: str | None, url: str | None, notes: str | None) -> None
+smm_client.missions.SMMMissionMember
+smm_client.missions.SMMMissionMember.__init__(self, mission: SMMMission, user: SMMUser) -> None
+smm_client.missions.SMMMissionMember.set_can_add_organizations(self, *, value: bool) -> bool
+smm_client.missions.SMMMissionMember.set_can_add_users(self, *, value: bool) -> bool
+smm_client.missions.SMMMissionMember.set_is_admin(self, *, value: bool) -> bool
+smm_client.missions.SMMMissionOrganization
+smm_client.missions.SMMMissionOrganization.__init__(self, mission: SMMMission, organization: SMMOrganization) -> None
+smm_client.missions.SMMMissionOrganization.set_can_add_organizations(self, *, value: bool) -> bool
+smm_client.missions.SMMMissionOrganization.set_can_add_users(self, *, value: bool) -> bool
+smm_client.organizations.SMMOrganization
+smm_client.organizations.SMMOrganization.__init__(self, connection: SMMConnection, org_id: int, name: str) -> None
+smm_client.organizations.SMMOrganization.add_asset(self, asset: SMMAsset) -> None
+smm_client.organizations.SMMOrganization.add_member(self, user: SMMUser, role: str='M') -> None
+smm_client.organizations.SMMOrganization.get_assets(self) -> list[SMMOrganizationAsset]
+smm_client.organizations.SMMOrganization.get_members(self) -> list[SMMOrganizationUser]
+smm_client.organizations.SMMOrganization.remove_asset(self, asset: SMMAsset) -> None
+smm_client.organizations.SMMOrganization.remove_member(self, user: SMMUser) -> None
+smm_client.organizations.SMMOrganizationAsset
+smm_client.organizations.SMMOrganizationAsset.__init__(self, organization: SMMOrganization, asset: SMMAsset, added: str, added_by: str, removed: str | None, removed_by: str | None) -> None
+smm_client.organizations.SMMOrganizationUser
+smm_client.organizations.SMMOrganizationUser.__init__(self, organization: SMMOrganization, username: str, role: str, added: str, added_by: str, removed: str | None, removed_by: str | None) -> None
+smm_client.search.SMMSearch
+smm_client.search.SMMSearch.__init__(self, connection: SMMConnection, search_id: int) -> None
+smm_client.search.SMMSearch.begin(self, asset: SMMAsset) -> SMMSearchData | None
+smm_client.search.SMMSearch.finished(self, asset: SMMAsset) -> bool
+smm_client.search.SMMSearch.get_data(self) -> SMMSearchData | None
+smm_client.search.SMMSearch.queue(self, asset: SMMAsset | None) -> bool
+smm_client.search.SMMSearchData
+smm_client.search.SMMSearchData.__init__(self, geojson: dict) -> None
+smm_client.types.LatitudeError
+smm_client.types.LatitudeError.__init__(self) -> None
+smm_client.types.LongitudeError
+smm_client.types.LongitudeError.__init__(self) -> None
+smm_client.types.SMMAuthenticationError
+smm_client.types.SMMCSRFTokenError
+smm_client.types.SMMCSRFTokenError.__init__(self) -> None
+smm_client.types.SMMDeleteCSRFError
+smm_client.types.SMMDeleteCSRFError.__init__(self) -> None
+smm_client.types.SMMDeleteHTTPError
+smm_client.types.SMMError
+smm_client.types.SMMGetHTTPError
+smm_client.types.SMMJSONDecodeError
+smm_client.types.SMMJSONDecodeError.__init__(self, path: str, exc: Exception) -> None
+smm_client.types.SMMLoginNoSessionError
+smm_client.types.SMMLoginNoSessionError.__init__(self) -> None
+smm_client.types.SMMMalformedDataError
+smm_client.types.SMMMalformedDataError.__init__(self, resource: str, exc: Exception) -> None
+smm_client.types.SMMMissingKeyError
+smm_client.types.SMMMissingKeyError.__init__(self, path: str, key: str) -> None
+smm_client.types.SMMParseError
+smm_client.types.SMMParseError.__init__(self, resource: str, exc: Exception) -> None
+smm_client.types.SMMPatchCSRFError
+smm_client.types.SMMPatchCSRFError.__init__(self) -> None
+smm_client.types.SMMPatchHTTPError
+smm_client.types.SMMPoint
+smm_client.types.SMMPoint.__init__(self, latitude: float, longitude: float) -> None
+smm_client.types.SMMPostCSRFError
+smm_client.types.SMMPostCSRFError.__init__(self) -> None
+smm_client.types.SMMPostHTTPError
+smm_client.types.SMMRequestError
+smm_client.types.SMMTimeoutError
+smm_client.types.SMMUnexpectedRedirectError
+smm_client.types.SMMUnexpectedRedirectError.__init__(self, resource: str, url: str) -> None

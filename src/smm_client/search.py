@@ -60,7 +60,7 @@ class SMMSearchData:
     # pylint: disable=R0903
     """Search feature with flat SMMPoint coordinates and the original GeoJSON geometry."""
 
-    def __init__(self, geojson):
+    def __init__(self, geojson: dict) -> None:
         feature = require_object(geojson, "search", "id", "properties", "geometry")
         self.id = feature["id"]
         self.properties = require_object(feature["properties"], "search properties")
@@ -84,11 +84,9 @@ def _search_data(data: object, path: str) -> SMMSearchData | None:
 
 
 class SMMSearch:
-    """
-    Base class for searches
-    """
+    """A search that can be queued, started and completed by an asset."""
 
-    def __init__(self, connection: SMMConnection, search_id: int):
+    def __init__(self, connection: SMMConnection, search_id: int) -> None:
         self.connection = connection
         self.id = search_id
 
@@ -96,16 +94,12 @@ class SMMSearch:
         return f"/search/{self.id}/{page}" if page else f"/search/{self.id}/"
 
     def get_data(self) -> SMMSearchData | None:
-        """
-        Get the data for this search
-        """
+        """Return the first search feature or None when there are no features."""
         path = self.__url_component(None)
         return _search_data(self.connection.get_json(path), path)
 
     def queue(self, asset: SMMAsset | None) -> bool:
-        """
-        Queue this search for a specific asset, or just for the asset type
-        """
+        """Queue this search for an asset or its type and return whether the request succeeded."""
         if asset is not None:
             res = self.connection.post(self.__url_component("queue/"), data={"asset": asset.id})
         else:
@@ -113,9 +107,7 @@ class SMMSearch:
         return succeeded(res)
 
     def begin(self, asset: SMMAsset) -> SMMSearchData | None:
-        """
-        Begin this search with asset
-        """
+        """Start the search and return its first feature, or None when unavailable."""
         path = self.__url_component("begin/")
         res = self.connection.post(path, data={"asset_id": asset.id})
         if res.status_code == HTTPStatus.NO_CONTENT or res.text.strip() == "Unavailable":
@@ -123,8 +115,6 @@ class SMMSearch:
         return _search_data(decode_json(res, path), path)
 
     def finished(self, asset: SMMAsset) -> bool:
-        """
-        Mark this search as finished/completed by asset
-        """
+        """Mark this search complete for the asset and return whether the request succeeded."""
         res = self.connection.post(self.__url_component("finished/"), data={"asset_id": asset.id})
         return succeeded(res)
