@@ -346,15 +346,29 @@ class SMMConnection:
             SMMAssetType(self, asset_type_json["id"], asset_type_json["name"]) for asset_type_json in asset_types_json
         ]
 
+    def _create_record(self, path: str, data: dict, resource: str, *fields: str) -> dict:
+        """Require a server-assigned ID and the fields needed to build the result."""
+        response = self.post(path, data)
+        try:
+            row = response.json()
+            result = {key: row[key] for key in fields}
+            result["id"] = positive_id(row["id"])
+        except (ValueError, KeyError, TypeError) as exc:
+            LOGGER.error("Invalid %s creation response", resource)
+            raise SMMParseError(resource, exc) from exc
+        return result
+
     def create_asset_status_value(self, name: str, description: str, *, inop: bool) -> SMMAssetStatusValue:
-        """
-        Add an asset status value
-        """
-        result = self.post(
-            "/admin/assets/assetstatusvalue/add/",
-            {"name": name, "description": description, "inop": inop, "_continue": "Save+and+continue+editing"},
+        """Create and return a global asset status value."""
+        row = self._create_record(
+            "/assets/status/values/",
+            {"name": name, "description": description, "inop": inop},
+            "asset status value",
+            "name",
+            "description",
+            "inop",
         )
-        return SMMAssetStatusValue(_parse_redirect_id("asset status value", result.url), name, description, inop=inop)
+        return SMMAssetStatusValue(row["id"], row["name"], row["description"], inop=row["inop"])
 
     def get_asset_status_values(self) -> list[SMMAssetStatusValue]:
         """
@@ -384,16 +398,15 @@ class SMMConnection:
         return self.create_asset_status_value(name, description, inop=inop)
 
     def create_mission_asset_status_value(self, name: str, description: str) -> SMMMissionAssetStatusValue:
-        """
-        Add a mission asset status value
-        """
-        result = self.post(
-            "/admin/mission/missionassetstatusvalue/add/",
-            {"name": name, "description": description, "_continue": "Save+and+continue+editing"},
+        """Create and return a mission assignment status value."""
+        row = self._create_record(
+            "/mission/asset/status/values/",
+            {"name": name, "description": description},
+            "mission asset status value",
+            "name",
+            "description",
         )
-        return SMMMissionAssetStatusValue(
-            _parse_redirect_id("mission asset status value", result.url), name, description
-        )
+        return SMMMissionAssetStatusValue(row["id"], row["name"], row["description"])
 
     def get_mission_asset_status_values(self) -> list[SMMMissionAssetStatusValue]:
         """
@@ -431,24 +444,16 @@ class SMMConnection:
         ]
 
     def create_user(self, username: str, password: str) -> SMMUser:
-        """
-        Add a new user to this server
-        """
-        result = self.post(
-            "/admin/auth/user/add/",
-            {"username": username, "password1": password, "password2": password, "_save": "Save"},
-        )
-        return SMMUser(_parse_redirect_id("user", result.url), username)
+        """Create a regular user with superuser credentials and return the account."""
+        row = self._create_record("/api/users/", {"username": username, "password": password}, "user", "username")
+        return SMMUser(row["id"], row["username"])
 
     def create_asset_type(self, asset_type: str, description: str) -> SMMAssetType:
-        """
-        Create a new asset type
-        """
-        result = self.post(
-            "/admin/assets/assettype/add/",
-            {"name": asset_type, "description": description, "_continue": "Save+and+continue+editing"},
+        """Create and return an asset type through the catalog API."""
+        row = self._create_record(
+            "/assets/types/", {"name": asset_type, "description": description}, "asset type", "name"
         )
-        return SMMAssetType(self, _parse_redirect_id("asset type", result.url), asset_type)
+        return SMMAssetType(self, row["id"], row["name"])
 
     def get_or_create_asset_type(self, asset_type: str, description: str) -> SMMAssetType:
         """
@@ -462,14 +467,11 @@ class SMMConnection:
         return self.create_asset_type(asset_type, description)
 
     def create_asset(self, user: SMMUser, asset: str, asset_type: SMMAssetType) -> SMMAsset:
-        """
-        Create a new asset
-        """
-        result = self.post(
-            "/admin/assets/asset/add/",
-            {"name": asset, "owner": user.id, "asset_type": asset_type.id, "_continue": "Save+and+continue+editing"},
+        """Create and return an asset owned by the specified user."""
+        row = self._create_record(
+            "/assets/", {"name": asset, "owner": user.id, "asset_type": asset_type.id}, "asset", "name"
         )
-        return SMMAsset(self, _parse_redirect_id("asset", result.url), asset)
+        return SMMAsset(self, row["id"], row["name"])
 
     def create_mission(self, name: str, description: str) -> SMMMission | None:
         """
@@ -484,16 +486,9 @@ class SMMConnection:
         return None
 
     def create_organization(self, name: str) -> SMMOrganization:
-        """
-        Create a new organization
-        """
-        res = self.post("/organization/", {"name": name})
-        try:
-            org_json = res.json()
-            return SMMOrganization(self, org_json["id"], org_json["name"])
-        except (ValueError, KeyError, TypeError) as exc:
-            LOGGER.error("Invalid organization creation response")
-            raise SMMParseError("organization", exc) from exc
+        """Create and return an organization using a password session."""
+        row = self._create_record("/organization/", {"name": name}, "organization", "name")
+        return SMMOrganization(self, row["id"], row["name"])
 
     def get_or_create_organization(self, name: str) -> SMMOrganization:
         """
