@@ -90,7 +90,7 @@ three times. The first retry is immediate, followed by waits of one and two
 seconds. This schedule ignores `Retry-After`. Each attempt has its own timeout.
 If the last response is still an HTTP error, the client raises `SMMGetHTTPError`.
 
-The client does not retry POST or DELETE requests, timeouts, or connection
+The client does not retry POST, PATCH or DELETE requests, timeouts, or connection
 failures. If a write times out, check the server state before repeating it.
 
 ### API tokens
@@ -175,6 +175,8 @@ SMMError
     ├── SMMTimeoutError         # connect or read timeout
     ├── SMMGetHTTPError         # HTTP error on a GET
     ├── SMMPostHTTPError        # HTTP error on a POST
+    ├── SMMPatchHTTPError      # HTTP error on a PATCH
+    ├── SMMPatchCSRFError      # PATCH attempted without a CSRF token
     ├── SMMDeleteHTTPError      # HTTP error on a DELETE
     ├── SMMPostCSRFError        # POST attempted without a CSRF token
     ├── SMMDeleteCSRFError      # DELETE attempted without a CSRF token
@@ -287,6 +289,8 @@ if command:
 
 ## Missions
 
+Adding a member uses `POST /mission/{id}/users/` with a numeric user ID.
+Member permissions require JSON `PATCH /mission/{id}/users/{user_id}/`.
 Closing a mission requires `POST /mission/{id}/close/`. Removing an asset
 requires `DELETE /mission/{id}/assets/{asset_id}/`. Upgrade older SMM servers
 before using these methods. Both return `None` on success and raise

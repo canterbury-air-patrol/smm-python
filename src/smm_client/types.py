@@ -118,6 +118,19 @@ class SMMPostHTTPError(_SMMHTTPError):
     method = "POST"
 
 
+class SMMPatchHTTPError(_SMMHTTPError):
+    """An HTTP PATCH request failed."""
+
+    method = "PATCH"
+
+
+class SMMPatchCSRFError(SMMRequestError):
+    """A PATCH request requires a CSRF cookie for session authentication."""
+
+    def __init__(self) -> None:
+        super().__init__("Cannot perform PATCH request: Missing CSRF token. Are you logged in?")
+
+
 class SMMDeleteCSRFError(SMMRequestError):
     """
     Exception raised when a DELETE request cannot be made due to a missing CSRF token.

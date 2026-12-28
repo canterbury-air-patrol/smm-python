@@ -30,6 +30,8 @@ from smm_client.types import (
     SMMGetHTTPError,
     SMMLoginNoSessionError,
     SMMParseError,
+    SMMPatchCSRFError,
+    SMMPatchHTTPError,
     SMMPostCSRFError,
     SMMPostHTTPError,
     SMMRequestError,
@@ -51,7 +53,12 @@ _GET_RETRIES = Retry(
     raise_on_status=False,
 )
 
-_HTTP_ERRORS = {"GET": SMMGetHTTPError, "POST": SMMPostHTTPError, "DELETE": SMMDeleteHTTPError}
+_HTTP_ERRORS = {
+    "GET": SMMGetHTTPError,
+    "POST": SMMPostHTTPError,
+    "PATCH": SMMPatchHTTPError,
+    "DELETE": SMMDeleteHTTPError,
+}
 
 
 def _parse_redirect_id(resource: str, url: str) -> int:
@@ -217,7 +224,7 @@ class SMMConnection:
             raise SMMRequestError(f"{method} request failed ({type(exc).__name__})") from exc
         return response
 
-    def _csrf_headers(self, error: type[SMMPostCSRFError | SMMDeleteCSRFError]) -> dict[str, str]:
+    def _csrf_headers(self, error: type[SMMPostCSRFError | SMMPatchCSRFError | SMMDeleteCSRFError]) -> dict[str, str]:
         self._ensure_open()
         if isinstance(self.session.auth, _BearerAuth):
             return {}
@@ -274,6 +281,11 @@ class SMMConnection:
         """
         headers = self._csrf_headers(SMMPostCSRFError)
         return self._request("POST", path, headers=headers, data=data)
+
+    def patch(self, path: str, data: dict) -> requests.Response:
+        """Send a JSON PATCH to a relative path and return the HTTP response."""
+        headers = self._csrf_headers(SMMPatchCSRFError)
+        return self._request("PATCH", path, headers=headers, json=data)
 
     def delete(self, path: str) -> requests.Response:
         """

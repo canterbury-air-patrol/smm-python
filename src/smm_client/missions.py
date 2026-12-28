@@ -13,7 +13,7 @@ from urllib.parse import urlsplit
 import requests
 
 from smm_client._logging import LOGGER
-from smm_client._responses import list_field, records, require_object
+from smm_client._responses import list_field, records, require_object, succeeded
 from smm_client.geometry import SMMLine, SMMPoi, SMMPolygon, _parse_features_pk
 from smm_client.organizations import SMMOrganization
 from smm_client.types import SMMDeleteHTTPError, SMMPostHTTPError
@@ -50,14 +50,14 @@ class SMMMissionOrganization:
         Set whether this organization can add organizations or not
         """
         response = self.mission.post(f"organizations/{self.organization.id}/", {"add_organization": value})
-        return response.status_code == requests.codes["ok"]
+        return succeeded(response)
 
     def set_can_add_users(self, *, value: bool) -> bool:
         """
         Set whether this organization can add members or not
         """
         response = self.mission.post(f"organizations/{self.organization.id}/", {"add_user": value})
-        return response.status_code == requests.codes["ok"]
+        return succeeded(response)
 
 
 class SMMMissionMember:
@@ -69,27 +69,21 @@ class SMMMissionMember:
         self.mission = mission
         self.user = user
 
+    def _set_permission(self, field: str, *, value: bool) -> bool:
+        path = f"/mission/{self.mission.id}/users/{self.user.id}/"
+        return succeeded(self.mission.connection.patch(path, {field: value}))
+
     def set_is_admin(self, *, value: bool) -> bool:
-        """
-        Set whether this user is an admin or not
-        Admins have all other permissions as well
-        """
-        response = self.mission.post(f"users/{self.user.id}/", {"admin": value})
-        return response.status_code == requests.codes["ok"]
+        """Grant or revoke mission administrator rights and return whether the update succeeded."""
+        return self._set_permission("admin", value=value)
 
     def set_can_add_organizations(self, *, value: bool) -> bool:
-        """
-        Set whether this organization can add organizations or not
-        """
-        response = self.mission.post(f"users/{self.user.id}/", {"add_organization": value})
-        return response.status_code == requests.codes["ok"]
+        """Set whether this member can add organizations and return whether the update succeeded."""
+        return self._set_permission("add_organization", value=value)
 
     def set_can_add_users(self, *, value: bool) -> bool:
-        """
-        Set whether this organization can add members or not
-        """
-        response = self.mission.post(f"users/{self.user.id}/", {"add_user": value})
-        return response.status_code == requests.codes["ok"]
+        """Set whether this member can add users and return whether the update succeeded."""
+        return self._set_permission("add_user", value=value)
 
 
 class SMMMissionExternalReference:
@@ -191,7 +185,7 @@ class SMMMission:
         Returns:
             SMMMissionMember: The membership object.
         """
-        self.post("users/add/", data={"user": user.username})
+        self.post("users/", data={"user": user.id})
         return SMMMissionMember(self, user)
 
     def add_organization(self, organization: SMMOrganization) -> SMMMissionOrganization:

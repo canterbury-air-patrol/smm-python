@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- Mission membership uses the users collection and JSON PATCH for member permissions.
 - User, asset and catalog creation now require the public SMM creation endpoints.
   Servers that only support Django admin creation must be upgraded.
 - Client debug logs report HTTP methods and status codes only. SMM error

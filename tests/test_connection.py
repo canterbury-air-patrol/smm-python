@@ -9,7 +9,7 @@ from unittest.mock import patch
 import requests
 
 from smm_client import SMMConnection
-from smm_client.types import SMMDeleteCSRFError, SMMGetHTTPError, SMMPostCSRFError, SMMPostHTTPError
+from smm_client.types import SMMDeleteCSRFError, SMMGetHTTPError, SMMPatchCSRFError, SMMPostCSRFError, SMMPostHTTPError
 
 URL = "https://smm.example.org/map"
 
@@ -101,6 +101,8 @@ class ConnectionTests(unittest.TestCase):
         self.send.side_effect = login_response
         connection = SMMConnection(URL, "user", "pass")
         self.send.side_effect = None
+        connection.patch("item/", {"admin": False})
+        self.assertEqual(self.send.call_args.args[1].headers["X-CSRFToken"], "second")
         connection.delete("item/")
         self.assertEqual(self.send.call_args.args[1].headers["X-CSRFToken"], "second")
         connection.session.cookies.clear()
@@ -108,3 +110,5 @@ class ConnectionTests(unittest.TestCase):
             connection.post("item/")
         with self.assertRaises(SMMDeleteCSRFError):
             connection.delete("item/")
+        with self.assertRaises(SMMPatchCSRFError):
+            connection.patch("item/", {})

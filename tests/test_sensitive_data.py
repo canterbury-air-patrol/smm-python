@@ -9,6 +9,7 @@ from smm_client.types import (
     SMMDeleteHTTPError,
     SMMGetHTTPError,
     SMMJSONDecodeError,
+    SMMPatchHTTPError,
     SMMPostHTTPError,
     SMMUnexpectedRedirectError,
 )
@@ -39,7 +40,13 @@ def test_password_session_logs_omit_credentials(http, caplog):
 
 
 @pytest.mark.parametrize(
-    ("method", "error_type"), [("get", SMMGetHTTPError), ("post", SMMPostHTTPError), ("delete", SMMDeleteHTTPError)]
+    ("method", "error_type"),
+    [
+        ("get", SMMGetHTTPError),
+        ("post", SMMPostHTTPError),
+        ("patch", SMMPatchHTTPError),
+        ("delete", SMMDeleteHTTPError),
+    ],
 )
 def test_http_diagnostics_omit_request_data(http, caplog, method, error_type):
     caplog.set_level(logging.DEBUG, logger="smm_client")
@@ -47,8 +54,9 @@ def test_http_diagnostics_omit_request_data(http, caplog, method, error_type):
     http.add(method.upper(), URL + path, status=403)
     with SMMConnection(URL, token="bearer-secret") as client:
         client.session.headers["X-API-Key"] = "header-secret"
+        args: tuple[object, ...] = (path, {}) if method == "patch" else (path,)
         with pytest.raises(error_type) as error:
-            getattr(client, method)(path)
+            getattr(client, method)(*args)
     records = [record for record in caplog.records if record.name.startswith("smm_client")]
     assert any("403" in record.getMessage() for record in records)
     assert "403" in str(error.value)

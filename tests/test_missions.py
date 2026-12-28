@@ -3,6 +3,7 @@
 from unittest.mock import create_autospec
 
 import pytest
+from responses.matchers import json_params_matcher, urlencoded_params_matcher
 
 from smm_client.assets import SMMAsset
 from smm_client.connection import SMMConnection, SMMUser
@@ -16,22 +17,26 @@ from smm_client.types import SMMDeleteHTTPError, SMMMalformedDataError, SMMMissi
 def mission():
     client = create_autospec(SMMConnection, instance=True)
     client.post.return_value.status_code = 200
+    client.post.return_value.history = []
     return SMMMission(client, 4, "Coast")
 
 
-def test_member_permissions(mission):
-    post = mission.connection.post
+@pytest.mark.parametrize("status", [200, 201, 202, 204])
+def test_member_permissions(connection, http, status):
+    mission = SMMMission(connection, 4, "Coast")
+    url = connection.base_url + "/mission/4/users/"
+    http.post(url, match=[urlencoded_params_matcher({"user": "8"})])
     member = mission.add_member(SMMUser(8, "sam"))
-    post.assert_called_once_with("/mission/4/users/add/", {"user": "sam"})
+    for field in ("admin", "add_user", "add_organization"):
+        http.patch(url + "8/", status=status, match=[json_params_matcher({field: field == "add_user"})])
     assert member.set_is_admin(value=False)
-    post.assert_called_with("/mission/4/users/8/", {"admin": False})
     assert member.set_can_add_users(value=True)
-    post.assert_called_with("/mission/4/users/8/", {"add_user": True})
     assert member.set_can_add_organizations(value=False)
-    post.assert_called_with("/mission/4/users/8/", {"add_organization": False})
 
 
-def test_organization_permissions(mission):
+@pytest.mark.parametrize("status", [200, 201, 204])
+def test_organization_permissions(mission, status):
+    mission.connection.post.return_value.status_code = status
     post = mission.connection.post
     group = mission.add_organization(SMMOrganization(mission.connection, 3, "Team"))
     post.assert_called_once_with("/mission/4/organizations/", {"organization": 3})
