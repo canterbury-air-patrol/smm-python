@@ -12,7 +12,7 @@ from math import isfinite
 from typing import TYPE_CHECKING
 
 from smm_client._logging import LOGGER
-from smm_client._responses import decode_json, list_field, require_object
+from smm_client._responses import decode_json, list_field, require_object, succeeded
 from smm_client.types import SMMMalformedDataError, SMMPoint
 
 if TYPE_CHECKING:
@@ -110,7 +110,7 @@ class SMMSearch:
             res = self.connection.post(self.__url_component("queue/"), data={"asset": asset.id})
         else:
             res = self.connection.post(self.__url_component("queue/"))
-        return res.text == "Success"
+        return succeeded(res)
 
     def begin(self, asset: SMMAsset) -> SMMSearchData | None:
         """
@@ -127,4 +127,4 @@ class SMMSearch:
         Mark this search as finished/completed by asset
         """
         res = self.connection.post(self.__url_component("finished/"), data={"asset_id": asset.id})
-        return res.text == "Completed"
+        return succeeded(res)

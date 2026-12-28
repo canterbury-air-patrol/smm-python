@@ -59,8 +59,9 @@ def test_asset_assignment(mission, asset):
     )
     mission.set_asset_status(asset, SMMMissionAssetStatusValue(2, "Active", "Working"), "En route")
     post.assert_called_with("/mission/4/assets/7/status/", {"value_id": 2, "notes": "En route"})
-    mission.connection.get_json.return_value = {"assets": ["Rescue"]}
-    assert mission.assets() == ["Rescue"]
+    row = {"id": 7, "name": "Rescue", "type_name": "Boat", "status": {"name": "Active"}}
+    mission.connection.get_json.return_value = {"assets": [row]}
+    assert mission.assets() == [row]
     mission.connection.get_json.assert_called_with("/mission/4/assets/?include_removed=False")
     mission.connection.get_json.return_value = {}
     with pytest.raises(SMMMissingKeyError):

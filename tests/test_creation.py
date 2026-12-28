@@ -41,3 +41,28 @@ def test_invalid_creation_response(connection, http, payload):
     with pytest.raises(SMMParseError):
         connection.create_asset_type("Boat", "Marine")
     assert len(http.calls) == 1
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        {"status": 201, "headers": {"Location": "/mission/42/details/"}},
+        {"status": 201, "headers": {"Location": "/mission/42/"}},
+        {"status": 202, "json": {"id": "42"}},
+    ],
+)
+def test_created_mission(connection, http, reply):
+    http.post(connection.base_url + "/mission/new/", **reply)
+    mission = connection.create_mission("Coast", "Training")
+    assert (mission.id, mission.name) == (42, "Coast")
+
+
+def test_no_mission_body(connection, http):
+    http.post(connection.base_url + "/mission/new/", status=204)
+    assert connection.create_mission("Coast", "Training") is None
+
+
+def test_malformed_mission_result(connection, http):
+    http.post(connection.base_url + "/mission/new/", status=201, json={"id": None})
+    with pytest.raises(SMMParseError):
+        connection.create_mission("Coast", "Training")

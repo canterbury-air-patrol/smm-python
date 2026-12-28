@@ -186,13 +186,13 @@ class SMMAsset:
         LOGGER.error("Invalid next search URL")
         raise SMMMalformedDataError("next search", ValueError("Invalid search URL"))
 
-    def get_asset_data(self):
+    def get_asset_data(self) -> dict[str, object]:
         """
         Get the current data for this asset
         """
         return require_object(self.connection.get_json(self.__url_component("")), "asset")
 
-    def get_mission_data(self):
+    def get_mission_data(self) -> dict[str, object]:
         """
         Get the mission/search context for this asset
         """

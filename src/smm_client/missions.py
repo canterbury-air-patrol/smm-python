@@ -13,7 +13,7 @@ from urllib.parse import urlsplit
 import requests
 
 from smm_client._logging import LOGGER
-from smm_client._responses import list_field, records, require_object, succeeded
+from smm_client._responses import records, require_object, succeeded
 from smm_client.geometry import SMMLine, SMMPoi, SMMPolygon, _parse_features_pk
 from smm_client.organizations import SMMOrganization
 from smm_client.types import SMMDeleteHTTPError, SMMPostHTTPError
@@ -99,13 +99,13 @@ class SMMMissionExternalReference:
         self.url = data["url"]
         self.notes = data["notes"]
 
-    def delete(self):
+    def delete(self) -> None:
         """
         Remove this reference
         """
         self.mission.delete(f"externalreferences/{self.id}/")
 
-    def update(self, name, code, url, notes):
+    def update(self, name: str, code: str | None, url: str | None, notes: str | None) -> None:
         """
         Update this reference
         """
@@ -144,7 +144,7 @@ class SMMMission:
     def __url_component(self, page: str) -> str:
         return f"/mission/{self.id}/{page}"
 
-    def post(self, page: str, data: object):
+    def post(self, page: str, data: object) -> requests.Response:
         """
         Performs a POST request to a mission-specific endpoint.
 
@@ -154,7 +154,7 @@ class SMMMission:
         """
         return self.connection.post(self.__url_component(page), data)
 
-    def get_json(self, page: str):
+    def get_json(self, page: str) -> object:
         """
         Performs a GET request to a mission-specific endpoint and returns JSON.
 
@@ -162,11 +162,11 @@ class SMMMission:
             page (str): The endpoint path relative to the mission URL.
 
         Returns:
-            dict: The parsed JSON response.
+            object: The decoded JSON value.
         """
         return self.connection.get_json(self.__url_component(page))
 
-    def delete(self, page: str):
+    def delete(self, page: str) -> None:
         """
         Performs a DELETE request to a mission-specific endpoint.
 
@@ -268,15 +268,14 @@ class SMMMission:
             LOGGER.error("Unexpected mission closure response")
             raise SMMPostHTTPError(path, requests.HTTPError("Unexpected redirect", response=response))
 
-    def assets(self, include: str = "active") -> list[str]:
-        """
-        Get all the assets in this mission
+    def assets(self, include: str = "active") -> list[dict[str, object]]:
+        """Return asset dictionaries with IDs, names, type details and optional status.
 
-        Use include="removed" to see get all assets that were ever in the mission
+        Pass include="removed" to include past assignments alongside active ones.
         """
         include_removed = str(include == "removed")
         data = self.connection.get_json(self.__url_component(f"assets/?include_removed={include_removed}"))
-        return list_field(data, "assets/", "assets")
+        return records(data, "assets/", "assets", "id", "name")
 
     def add_waypoint(self, point: SMMPoint, label: str) -> SMMPoi | None:
         """
@@ -338,7 +337,7 @@ class SMMMission:
         rows = records(self.get_json(path), path, "external_references", "id", "name", "code", "url", "notes")
         return [SMMMissionExternalReference(self, row) for row in rows]
 
-    def add_external_reference(self, name: str, code: str | None, url: str | None, notes: str | None):
+    def add_external_reference(self, name: str, code: str | None, url: str | None, notes: str | None) -> None:
         """
         Add an external reference to this mission
         """

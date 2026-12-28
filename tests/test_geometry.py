@@ -6,7 +6,7 @@ from responses.matchers import urlencoded_params_matcher
 from smm_client.assets import SMMAssetType
 from smm_client.geometry import SMMLine, SMMPoi, SMMPolygon
 from smm_client.missions import SMMMission
-from smm_client.types import SMMParseError
+from smm_client.types import SMMParseError, SMMPoint
 
 
 @pytest.mark.parametrize(
@@ -55,3 +55,19 @@ def test_string_feature_id(connection, http):
     poi = SMMPoi(SMMMission(connection, 4, "Coast"), 12)
     http.post(connection.base_url + "/search/sector/create/", json={"features": [{"properties": {"pk": "31"}}]})
     assert poi.create_sector_search(100, SMMAssetType(connection, 2, "Boat")) == 31
+
+
+@pytest.mark.parametrize("status", [201, 202, 204])
+def test_geometry_and_search_creation(connection, http, status):
+    mission = SMMMission(connection, 4, "Coast")
+    body = {} if status == 204 else {"json": {"features": [{"properties": {"pk": 31}}]}}
+    http.post(connection.base_url + "/mission/4/data/pois/create/", status=status, **body)
+    http.post(connection.base_url + "/search/sector/create/", status=status, **body)
+    waypoint = mission.add_waypoint(SMMPoint(-43, 172), "Start")
+    search_id = SMMPoi(mission, 12).create_sector_search(100, SMMAssetType(connection, 2, "Boat"))
+    if status == 204:
+        assert waypoint is None
+        assert search_id is None
+    else:
+        assert waypoint is not None
+        assert waypoint.geo_id == search_id == 31
