@@ -1,9 +1,19 @@
 """Validate the containers and fields used by resource parsers."""
 
+from http import HTTPStatus
+from urllib.parse import urlsplit
+
 from requests import Response
 
 from smm_client._logging import LOGGER
 from smm_client.types import SMMJSONDecodeError, SMMMalformedDataError, SMMMissingKeyError
+
+
+def succeeded(response: Response) -> bool:
+    """Accept final 2xx responses except redirects to the login form."""
+    if not HTTPStatus.OK <= response.status_code < HTTPStatus.MULTIPLE_CHOICES:
+        return False
+    return not (response.history and urlsplit(response.url).path.rstrip("/").endswith("/accounts/login"))
 
 
 def decode_json(response: Response, path: str):
