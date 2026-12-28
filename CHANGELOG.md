@@ -8,6 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- Search queue and completion and mission permission setters accept successful
+  2xx responses regardless of message wording. HTTP errors still raise.
+- Mission assets are returned as dictionaries. Geometry creation reads IDs
+  from successful GeoJSON responses and mission creation accepts a Location
+  header or JSON ID in addition to the existing server redirect.
 - Mission membership uses the users collection and JSON PATCH for member permissions.
 - User, asset and catalog creation now require the public SMM creation endpoints.
   Servers that only support Django admin creation must be upgraded.

@@ -13,6 +13,7 @@ Python client library for [Search Management Map (SMM)](https://github.com/cante
 - [Installation](#installation)
 - [Quick Start](#quick-start)
 - [Logging](#logging)
+- [Public API](#public-api)
 - [Error Handling](#error-handling)
 - [Assets](#assets)
 - [Missions](#missions)
@@ -162,6 +163,31 @@ sensitive data.
 
 ---
 
+## Public API
+
+The 1.0 compatibility target covers the public client classes and their method
+signatures. Import `SMMConnection` and `SMMPoint` from `smm_client`. Resource
+classes live in `assets`, `missions`, `organizations`, `geometry` and `search`.
+Exceptions live in `smm_client.types`. Names beginning with an underscore are
+internal. The current package remains a pre-1.0 release.
+
+| Operation | Return value |
+| --- | --- |
+| Connection GET, POST, PATCH and DELETE helpers | A Requests `Response`. `get_json()` returns the decoded JSON value. |
+| Resource creation and get-or-create helpers | A resource object. A mission needs a redirect, Location header or JSON ID to identify the result. |
+| Mission membership additions | A mission member or mission organization object |
+| Permission setters, search queue and completion | A boolean based on the final 2xx status. A login redirect or unresolved redirect returns `False`. Response wording is ignored. |
+| Mission waypoint, line and polygon creation | A geometry object, or `None` for HTTP 204 |
+| Search creation from geometry | An integer search ID, or `None` for HTTP 204 |
+| Mission asset listing | A list of dictionaries with `id`, `name`, type details and optional status |
+| Asset data, mission context and current token inspection | A dictionary |
+| Other updates and removals | `None`, except position updates and search start, which can return data as described below |
+
+HTTP 4xx and 5xx responses raise exceptions even for boolean methods. Do not
+repeat a write solely because a successful response contained no result.
+
+---
+
 ## Error Handling
 
 Authentication and request exceptions inherit from `SMMError`. Invalid arguments can raise `ValueError`.
@@ -221,10 +247,9 @@ but `{"external_references": [{}]}` is missing the reference fields.
 HTTP failures still raise the method-specific HTTP exception, including a
 404 when looking for a search. Invalid JSON in these operations raises
 `SMMJSONDecodeError`. Invalid creation redirects raise
-`SMMUnexpectedRedirectError`. An unparseable organization or GeoJSON
-creation response raises `SMMParseError`. Mission and geometry creation
-helpers retain their existing `None` result for successful statuses other
-than HTTP 200.
+`SMMUnexpectedRedirectError`. An invalid JSON resource or geometry creation
+response raises `SMMParseError`. Mission creation can return `None` for a
+bodyless 201, 202 or 204 without an identifying redirect or Location header.
 
 ---
 
@@ -308,6 +333,8 @@ active_missions = smm.get_missions(only="active")
 
 # Create a new mission
 mission = smm.create_mission("Search for Missing Hiker", "North Woods area")
+if mission is None:
+    raise RuntimeError("Check the mission list before continuing")
 
 # Find the current mission for an asset
 current = mission.get_mission_for_asset(asset)
@@ -333,12 +360,11 @@ mission_orgs = mission.get_organizations()
 ### Mission assets
 
 ```python
-# Add and remove assets
 mission.add_asset(asset)
-mission.remove_asset(asset)
 
 # List active assets (pass include="removed" to see historical)
-asset_list = mission.assets()
+for row in mission.assets():
+    print(row["id"], row["name"])
 
 # Set a mission-scoped asset status
 msv = smm.get_or_create_mission_asset_status_value("Tasked", "Asset has been given a task")
@@ -346,6 +372,9 @@ mission.set_asset_status(asset, msv, notes="Searching grid A3")
 
 # Issue a command to an asset
 mission.set_asset_command(asset, command="Search", reason="Assigned to grid A3")
+
+# When the assignment ends
+mission.remove_asset(asset)
 ```
 
 ### Mission geometry
@@ -428,15 +457,17 @@ search = asset.get_next_search(lat=-43.5321, lon=172.6362)
 
 if search:
     # Queue for this specific asset (or pass None to queue for the asset type)
-    search.queue(asset)
+    if not search.queue(asset):
+        raise RuntimeError("Check your session before starting the search")
 
     # Begin the search; returns SMMSearchData with coords and properties
     data = search.begin(asset)
     if data:
         print(data.geometry_type, data.coords)
 
-    # Mark complete
-    search.finished(asset)
+    # Once the search has been completed
+    if not search.finished(asset):
+        raise RuntimeError("Search completion was not confirmed")
 
 # Create searches from geometry
 asset_type = smm.get_or_create_asset_type("Helicopter", "Rotary-wing")

@@ -64,6 +64,8 @@ _HTTP_ERRORS = {
 def _parse_redirect_id(resource: str, url: str) -> int:
     try:
         parts = urlsplit(url).path.rstrip("/").split("/")
+        if parts[-1].isdecimal() and parts[-2] == resource:
+            return positive_id(parts[-1])
         return positive_id(parts[-2])
     except (IndexError, ValueError) as exc:
         LOGGER.error("Invalid creation redirect for %s", resource)
@@ -233,7 +235,7 @@ class SMMConnection:
             raise error
         return {"X-CSRFToken": str(self.session.cookies["csrftoken"])}
 
-    def get_current_token(self) -> dict:
+    def get_current_token(self) -> dict[str, object]:
         """Retrieve the current token's scope, resource IDs, permissions and expiry."""
         return require_object(self.get_json("/tokens/current/"), "token")
 
@@ -249,7 +251,7 @@ class SMMConnection:
         """
         return self._request("GET", path or None)
 
-    def get_json(self, path: str):
+    def get_json(self, path: str) -> object:
         """
         Performs a GET request and returns the parsed JSON response.
 
@@ -257,7 +259,7 @@ class SMMConnection:
             path (str): The path to request, relative to the base URL.
 
         Returns:
-            dict: The parsed JSON response.
+            object: The decoded JSON value.
 
         Raises:
             SMMRequestError: If the request fails or returns non-JSON content.
@@ -490,12 +492,23 @@ class SMMConnection:
         Create a new mission
         """
         res = self.post("/mission/new/", {"mission_name": name, "mission_description": description})
-        if res.status_code == requests.codes["ok"]:
-            mission = SMMMission(self, _parse_redirect_id("mission", res.url), name)
-            LOGGER.info("Mission created")
-            return mission
-        LOGGER.error("Unexpected mission creation status %d", res.status_code)
-        return None
+        if not HTTPStatus.OK <= res.status_code < HTTPStatus.MULTIPLE_CHOICES:
+            LOGGER.error("Unexpected mission creation status %d", res.status_code)
+            return None
+        if res.history or "Location" in res.headers:
+            mission_id = _parse_redirect_id("mission", res.headers.get("Location", res.url))
+        elif res.status_code == HTTPStatus.NO_CONTENT or (not res.content and res.status_code != HTTPStatus.OK):
+            return None
+        elif "application/json" in res.headers.get("Content-Type", ""):
+            try:
+                mission_id = positive_id(res.json()["id"])
+            except (ValueError, KeyError, TypeError) as exc:
+                LOGGER.error("Invalid mission creation response")
+                raise SMMParseError("mission", exc) from exc
+        else:
+            mission_id = _parse_redirect_id("mission", res.url)
+        LOGGER.info("Mission created")
+        return SMMMission(self, mission_id, name)
 
     def create_organization(self, name: str) -> SMMOrganization:
         """Create and return an organization using a password session."""

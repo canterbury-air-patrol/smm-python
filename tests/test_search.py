@@ -4,7 +4,7 @@ import pytest
 from responses.matchers import urlencoded_params_matcher
 
 from smm_client.search import SMMSearch
-from smm_client.types import SMMJSONDecodeError, SMMMalformedDataError
+from smm_client.types import SMMJSONDecodeError, SMMMalformedDataError, SMMPostHTTPError
 
 
 @pytest.fixture
@@ -36,8 +36,9 @@ def test_queue(search, http, asset):
     http.post(url, body="Success")
     assert search.queue(None)
     assert http.calls[0].request.body is None
-    http.post(url, body="Unavailable", match=[urlencoded_params_matcher({"asset": "7"})])
-    assert not search.queue(asset)
+    http.post(url, status=403, match=[urlencoded_params_matcher({"asset": "7"})])
+    with pytest.raises(SMMPostHTTPError):
+        search.queue(asset)
 
 
 def test_unavailable_search(search, http, asset):
@@ -45,8 +46,9 @@ def test_unavailable_search(search, http, asset):
     match = [urlencoded_params_matcher({"asset_id": "7"})]
     http.post(url + "begin/", body="Unavailable", match=match)
     assert search.begin(asset) is None
-    http.post(url + "finished/", body="Inactive", match=match)
-    assert not search.finished(asset)
+    http.post(url + "finished/", status=409, match=match)
+    with pytest.raises(SMMPostHTTPError):
+        search.finished(asset)
 
 
 @pytest.mark.parametrize("payload", [{}, {"features": []}])
@@ -82,3 +84,20 @@ def test_invalid_begin_response(search, http, asset):
     http.post(search.connection.base_url + "/search/31/begin/", body="<html>invalid</html>")
     with pytest.raises(SMMJSONDecodeError):
         search.begin(asset)
+
+
+@pytest.mark.parametrize("status", [200, 201, 202, 204, 299, 304])
+def test_search_updates_use_http_status(search, http, asset, status):
+    url = search.connection.base_url + "/search/31/"
+    http.post(url + "queue/", status=status, body="Queued" if status == 200 else "")
+    http.post(url + "finished/", status=status, body="Done" if status == 200 else "")
+    expected = status != 304
+    assert search.queue(asset) is expected
+    assert search.finished(asset) is expected
+
+
+def test_redirect_to_login_is_not_success(search, http, asset):
+    url = search.connection.base_url
+    http.post(url + "/search/31/queue/", status=302, headers={"Location": url + "/accounts/login/?next=search"})
+    http.get(url + "/accounts/login/?next=search")
+    assert not search.queue(asset)
