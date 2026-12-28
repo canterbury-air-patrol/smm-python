@@ -20,7 +20,7 @@ def test_password_session_logs_omit_credentials(http, caplog):
     caplog.set_level(logging.DEBUG, logger="smm_client")
     http.get(URL, headers={"Set-Cookie": "csrftoken=csrf-secret; Path=/"})
     http.post(URL + "/accounts/login/", headers={"Set-Cookie": "sessionid=session-secret; Path=/"})
-    http.post(URL + "/admin/auth/user/add/", status=403, body="private-response")
+    http.post(URL + "/api/users/", status=403, body="private-response")
     with SMMConnection(URL, "private-username", "login-secret") as client, pytest.raises(SMMPostHTTPError) as error:
         client.create_user("new-user", "form-secret")
     records = [record for record in caplog.records if record.name.startswith("smm_client")]

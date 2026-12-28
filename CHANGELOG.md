@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Changed
+- User, asset and catalog creation now require the public SMM creation endpoints.
+  Servers that only support Django admin creation must be upgraded.
 - Client debug logs report HTTP methods and status codes only. SMM error
   messages omit request URLs and server-provided exception text.
 - Passwords are no longer retained. To authenticate again, call

@@ -115,8 +115,20 @@ It raises `SMMGetHTTPError` for invalid, expired or revoked credentials.
 Combining a token with a username or password raises `ValueError`.
 
 Access depends on the token's scope, permissions and owner's current roles.
-Session-only operations, including helpers that use Django admin, still
-require password login. See the [SMM endpoint reference](https://github.com/canterbury-air-patrol/search-management-map/blob/main/docs/token-endpoints.md)
+Creating an organization or mission and listing missions require password login.
+User and asset creation and catalog updates use the public SMM endpoints below.
+Servers must provide these routes. The client never retries a write through Django admin.
+
+| Creation method | POST endpoint |
+| --- | --- |
+| `create_user` | `/api/users/` |
+| `create_asset` | `/assets/` |
+| `create_asset_type` | `/assets/types/` |
+| `create_asset_status_value` | `/assets/status/values/` |
+| `create_mission_asset_status_value` | `/mission/asset/status/values/` |
+| `create_organization` | `/organization/` |
+
+Creating a user or choosing another asset owner requires a superuser. See the [SMM endpoint reference](https://github.com/canterbury-air-patrol/search-management-map/blob/main/docs/token-endpoints.md)
 for supported operations.
 
 ---
@@ -230,7 +242,7 @@ asset_types = smm.get_asset_types()
 # Get or create an asset type
 asset_type = smm.get_or_create_asset_type("Helicopter", "Rotary-wing aircraft")
 
-# Create a user and an asset (requires admin access)
+# Create a user and an asset (requires a superuser)
 user = smm.create_user("pilot1", "password123")
 asset = smm.create_asset(user, "Heli-1", asset_type)
 ```
